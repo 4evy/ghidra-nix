@@ -1,0 +1,16 @@
+Serialize Meson booleans canonically when forwarding compatibility options
+
+--- a/subprojects/frida-core/compat/build.py
++++ b/subprojects/frida-core/compat/build.py
+@@ -594,8 +594,9 @@
+ 
+     optstore = coredata.load(top_builddir).optstore
+ 
+-    return [f"-D{adapt_key(k, role)}={v.value}" for k, v in optstore.options.items()
+-            if option_should_be_forwarded(k, v, optstore, role, subprojects)]
++    return [f"-D{adapt_key(k, role)}={str(v.value).lower() if isinstance(v.value, bool) else v.value}"
++            for k, v in optstore.options.items()
++            if option_should_be_forwarded(k, v, optstore, role, subprojects)]
+ 
+ 
+ def adapt_key(k: "OptionKey", role: Role) -> "OptionKey":

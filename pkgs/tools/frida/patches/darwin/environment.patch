@@ -1,0 +1,84 @@
+--- a/releng/env_apple.py
++++ b/releng/env_apple.py
+@@ -40,6 +40,9 @@
+     clang_arch = APPLE_CLANG_ARCHS.get(machine.arch, machine.arch)
+ 
+-    overrides = apple_min_os or {}
++    overrides = {
++        "macos": environ.get("MACOSX_DEPLOYMENT_TARGET", "@darwinMinVersion@"),
++        **(apple_min_os or {}),
++    }
+     os_minver = (overrides.get(machine.os_dash_arch)
+                  or overrides.get(machine.os)
+                  or APPLE_MINIMUM_OS_VERSIONS.get(machine.os_dash_arch,
+@@ -65,7 +68,15 @@
+             binaries[identifier] = binaries[tool_name[1:]]
+             continue
+ 
+-        path = xcrun("--sdk", sdk_name, "-f", tool_name)
++        if tool_name == "swiftc":
++            path = environ["SWIFTC"]
++        elif tool_name == "rcodesign":
++            path = "@rcodesign@/bin/rcodesign"
++        elif machine.arch == "arm64e" and tool_name in {"clang", "clang++"}:
++            # Native compiler wrappers have no arm64e library slices
++            path = f"@rawClang@/bin/{tool_name}"
++        else:
++            path = xcrun("--sdk", sdk_name, "-f", tool_name)
+         if tool_name == "clang":
+             clang_path = Path(path)
+ 
+@@ -77,6 +88,8 @@
+         if identifier == "swift":
+             argv += ["-target", target, "-sdk", sdk_path]
+ 
++        if machine.arch == "arm64e" and identifier in {"c", "cpp"}:
++            argv += ["-B@darwinBinutils@/bin"]
+         raw_val = str(argv)
+         if identifier in {"c", "cpp"}:
+             raw_val += " + common_flags"
+@@ -88,6 +101,10 @@
+     c_like_flags = read_envflags("CPPFLAGS")
+ 
+     linker_flags = ["-Wl,-dead_strip"]
++    if machine.arch == "arm64e":
++        # Use the SDK-backed resolver instead of native wrapper libraries
++        c_like_flags += ["-isystem", "@libresolvDev@/include"]
++        linker_flags += ["-L@libresolvLib@/lib"]
+     linker_flags += read_envflags("LDFLAGS")
+ 
+     common_flags = [
+@@ -131,6 +148,16 @@
+             "-lc++",
+             "-lc++abi",
+         ])
++    elif machine.arch == "arm64e":
++        constants["cxx_like_flags"] = strv_to_meson([
++            "-nostdinc++",
++            "-isystem", "@libcxxDev@/include/c++/v1",
++        ])
++        constants["cxx_link_flags"] = strv_to_meson([
++            "-nostdlib++",
++            "-L@libcxxLib@/lib",
++            "-lc++",
++        ])
+     else:
+         constants["cxx_like_flags"] = strv_to_meson([])
+         constants["cxx_link_flags"] = strv_to_meson([])
+@@ -190,7 +217,7 @@
+     ("swift",             "swiftc"),
+ 
+     ("ar",                "ar"),
+-    ("nm",                "llvm-nm"),
++    ("nm",                "nm"),
+     ("ranlib",            "ranlib"),
+     ("strip",             "strip", ["-Sx"]),
+     ("libtool",           "libtool"),
+@@ -197,6 +224,6 @@
+ 
+     ("install_name_tool", "install_name_tool"),
+     ("otool",             "otool"),
+-    ("codesign",          "codesign"),
++    ("rcodesign",         "rcodesign"),
+     ("lipo",              "lipo"),
+ ]

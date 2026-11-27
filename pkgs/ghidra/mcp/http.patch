@@ -1,0 +1,15 @@
+--- a/src/main/java/com/xebyte/headless/GhidraMCPHeadlessServer.java
++++ b/src/main/java/com/xebyte/headless/GhidraMCPHeadlessServer.java
+@@ -449,6 +449,12 @@
+         http = new McpHttpServer("headless", Map::of);
+         registerEndpoints();
+         http.start(new McpHttpServer.Config(true, tcp, bindAddress, port, 1, 10));
++        // Explicit TCP startup must not silently degrade to a Unix-only service
++        if (tcp && http.tcpPort() < 0) {
++            http.stop();
++            throw new IOException("Requested TCP listener failed on "
++                    + bindAddress + ":" + port);
++        }
+         running = true;
+         // start() throws when nothing came up, so at least one of these exists. Name only
+         // the listeners that actually bound: a socket that failed to bind is reported as

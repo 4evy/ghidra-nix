@@ -1,0 +1,15 @@
+{
+  "ghidra": "ghidraRun",
+  "ghidra-analyzeHeadless": "support/analyzeHeadless",
+  "ghidra-bsim": "support/bsim",
+  "ghidra-bsim_ctl": "support/bsim_ctl",
+  "ghidra-buildGhidraJar": "support/buildGhidraJar",
+  "ghidra-convertStorage": "support/convertStorage",
+  "ghidra-ghidraClean": "support/ghidraClean",
+  "ghidra-ghidraDebug": "support/ghidraDebug",
+  "ghidra-jshellRun": "support/jshellRun",
+  "ghidra-launch.sh": "support/launch.sh",
+  "ghidra-pyghidraRun": "support/pyghidraRun",
+  "ghidra-sleigh": "support/sleigh",
+  "ghidra-updateServerAllowList": "support/updateServerAllowList"
+}

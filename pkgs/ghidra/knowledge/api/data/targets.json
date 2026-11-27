@@ -1,0 +1,8 @@
+{
+  "windows-x86": "i686-pc-windows-msvc",
+  "windows-x86_64": "x86_64-pc-windows-msvc",
+  "linux-x86_64": "x86_64-unknown-linux-gnu",
+  "linux-aarch64": "aarch64-unknown-linux-gnu",
+  "macos-x86_64": "x86_64-apple-macosx10.9",
+  "macos-aarch64": "arm64-apple-macosx11"
+}

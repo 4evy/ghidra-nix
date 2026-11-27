@@ -1,0 +1,40 @@
+Use the unwind header's declaration, whose pointer type varies by compiler
+
+--- a/subprojects/frida-gum/gum/backend-linux/gumunwindbroker-linux.c
++++ b/subprojects/frida-gum/gum/backend-linux/gumunwindbroker-linux.c
+@@ -159,7 +159,8 @@
+ typedef struct _Unwind_Context _Unwind_Context;
+ struct dwarf_eh_bases;
+ 
+-typedef unsigned long (* GumUnwindGetIpFunc) (struct _Unwind_Context *);
++typedef __typeof__ (_Unwind_GetIP (NULL)) GumUnwindPointer;
++typedef GumUnwindPointer (* GumUnwindGetIpFunc) (struct _Unwind_Context *);
+ 
+ extern _Unwind_Reason_Code __gxx_personality_v0 (int version,
+     _Unwind_Action actions, uint64_t exception_class,
+@@ -167,7 +168,6 @@
+     __attribute__ ((weak));
+ extern const void * _Unwind_Find_FDE (const void * pc,
+     struct dwarf_eh_bases *);
+-extern unsigned long _Unwind_GetIP (struct _Unwind_Context *);
+ 
+ static _Unwind_Reason_Code gum_unwind_broker_replacement_personality (
+     int version, _Unwind_Action actions, uint64_t exception_class,
+@@ -176,7 +176,7 @@
+     struct _Unwind_Context * context);
+ static const void * gum_unwind_broker_replacement_find_fde (const void * pc,
+     struct dwarf_eh_bases * bases);
+-static unsigned long gum_unwind_broker_replacement_get_ip (
++static GumUnwindPointer gum_unwind_broker_replacement_get_ip (
+     struct _Unwind_Context * context);
+ 
+ static gpointer gum_unwind_real_get_ip;
+@@ -272,7 +272,7 @@
+   return _Unwind_Find_FDE (GSIZE_TO_POINTER (real_address - 1), bases);
+ }
+ 
+-static unsigned long
++static GumUnwindPointer
+ gum_unwind_broker_replacement_get_ip (struct _Unwind_Context * context)
+ {
+   GumAddress ip, real_address;

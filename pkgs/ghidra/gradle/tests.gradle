@@ -1,0 +1,35 @@
+import org.gradle.api.tasks.SourceSetContainer
+import org.gradle.api.tasks.testing.Test
+
+// Exclusion removes test dependencies too, unlike setting enabled = false
+// Keep main and script compilation available for the shipped application
+gradle.projectsEvaluated {
+    def excluded = new LinkedHashSet(gradle.startParameter.excludedTaskNames)
+    gradle.rootProject.allprojects.each { project ->
+        project.tasks.withType(Test).each { task -> excluded.add(task.path) }
+        def names = ['check']
+        def sourceSets = project.extensions.findByType(SourceSetContainer)
+        if (sourceSets != null) {
+            sourceSets.matching {
+                it.name.toLowerCase(Locale.ROOT).endsWith('test') ||
+                it.name in ['testFixtures', 'screenShots']
+            }.each { sourceSet ->
+                names.addAll([
+                    sourceSet.compileJavaTaskName,
+                    sourceSet.processResourcesTaskName,
+                    sourceSet.classesTaskName,
+                    sourceSet.name + 'Jar',
+                    sourceSet.getTaskName('extract', 'Proto'),
+                    sourceSet.getTaskName('extractInclude', 'Proto'),
+                    sourceSet.getTaskName('generate', 'Proto'),
+                ])
+            }
+        }
+        names.each { name ->
+            if (project.tasks.names.contains(name)) {
+                excluded.add(project.tasks.named(name).get().path)
+            }
+        }
+    }
+    gradle.startParameter.excludedTaskNames = excluded
+}

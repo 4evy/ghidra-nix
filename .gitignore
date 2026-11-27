@@ -1,0 +1,25 @@
+# Nix build links and local environment state
+/result
+/result-*
+/.direnv/
+/.venv/
+
+# Jujutsu workspace metadata
+/.jj/
+
+# Formatter, linter, and Python caches
+.rumdl_cache/
+.ruff_cache/
+__pycache__/
+*.pyc
+*.pyo
+
+# macOS metadata
+.DS_Store
+._*
+
+# Editor swap, backup, and lock files
+*~
+.*.sw[a-p]
+.#*
+\#*#

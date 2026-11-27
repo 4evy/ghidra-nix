@@ -1,0 +1,272 @@
+From: ghidra-nix
+Subject: [PATCH] Seed metadata for build-time platform archives
+
+File archives persist the DB handle's universal ID, the buffer file ID,
+source and type modification times, and the ZIP entry timestamp. Give
+these deterministic values only within the opted-in build scripts. Keep
+the archive identity separate from the sequence of type IDs, and isolate
+script allocations from unrelated JVM threads.
+
+--- /dev/null
++++ b/Ghidra/Framework/Generic/src/main/java/ghidra/util/PlatformArchiveBuild.java
+@@ -0,0 +1,89 @@
++/* ###
++ * IP: GHIDRA
++ *
++ * Licensed under the Apache License, Version 2.0 (the "License");
++ * you may not use this file except in compliance with the License.
++ * You may obtain a copy of the License at
++ *
++ *      http://www.apache.org/licenses/LICENSE-2.0
++ *
++ * Unless required by applicable law or agreed to in writing, software
++ * distributed under the License is distributed on an "AS IS" BASIS,
++ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++ * See the License for the specific language governing permissions and
++ * limitations under the License.
++ */
++package ghidra.util;
++
++import java.nio.charset.StandardCharsets;
++import java.time.LocalDateTime;
++import java.time.ZoneOffset;
++import java.util.Random;
++import java.util.UUID;
++
++/** Deterministic metadata for the current platform archive build script. */
++public final class PlatformArchiveBuild implements AutoCloseable {
++
++	private static final String SEED = System.getProperty("ghidra.nix.platformArchiveSeed");
++	private static final ThreadLocal<PlatformArchiveBuild> ACTIVE = new ThreadLocal<>();
++	private static final LocalDateTime ZIP_TIME = LocalDateTime.of(2000, 1, 1, 0, 0);
++	private static final long CHANGE_TIME = ZIP_TIME.toInstant(ZoneOffset.UTC).toEpochMilli();
++
++	private long nextTypeId;
++	private long nextBufferId;
++
++	private PlatformArchiveBuild(String stage) {
++		nextTypeId = id("types:" + stage);
++		nextBufferId = id("buffers:" + stage);
++	}
++
++	/** Enter a deterministic scope if the packaging build supplied a profile seed. */
++	public static PlatformArchiveBuild open(String stage) {
++		if (SEED == null) {
++			return null;
++		}
++		if (ACTIVE.get() != null) {
++			throw new IllegalStateException("Platform archive build scope is already active");
++		}
++		var scope = new PlatformArchiveBuild(stage);
++		ACTIVE.set(scope);
++		return scope;
++	}
++
++	private static PlatformArchiveBuild active() {
++		return SEED == null ? null : ACTIVE.get();
++	}
++
++	private static long id(String kind) {
++		UUID uuid = UUID.nameUUIDFromBytes((SEED + ":" + kind).getBytes(StandardCharsets.UTF_8));
++		// Replace the UUID variant bits with 01 to keep IDs positive and away from 0 and 1
++		return (uuid.getLeastSignificantBits() & Long.MAX_VALUE) | (1L << 62);
++	}
++
++	public static Long databaseId(String name) {
++		return active() == null ? null : id("archive:" + name);
++	}
++
++	static UniversalID nextUniversalId() {
++		var scope = active();
++		return scope == null ? null : new UniversalID(scope.nextTypeId++);
++	}
++
++	public static long nextBufferId(Random random) {
++		var scope = active();
++		return scope == null ? random.nextLong() : scope.nextBufferId++;
++	}
++
++	public static long changeTime() {
++		return active() == null ? System.currentTimeMillis() : CHANGE_TIME;
++	}
++
++	public static LocalDateTime zipTime() {
++		return active() == null ? null : ZIP_TIME;
++	}
++
++	@Override
++	public void close() {
++		ACTIVE.remove();
++	}
++}
+--- a/Ghidra/Framework/Generic/src/main/java/ghidra/util/UniversalIdGenerator.java
++++ b/Ghidra/Framework/Generic/src/main/java/ghidra/util/UniversalIdGenerator.java
+@@ -23,2 +23,6 @@
+ 	public static synchronized UniversalID nextID() {
++		UniversalID buildId = PlatformArchiveBuild.nextUniversalId();
++		if (buildId != null) {
++			return buildId;
++		}
+ 		if (generator == null) {
+--- a/Ghidra/Framework/DB/src/main/java/db/DBHandle.java
++++ b/Ghidra/Framework/DB/src/main/java/db/DBHandle.java
+@@ -85,2 +85,7 @@
+ 	public DBHandle(int requestedBufferSize, long approxCacheSize) throws IOException {
++		this(requestedBufferSize, approxCacheSize, null);
++	}
++
++	protected DBHandle(int requestedBufferSize, long approxCacheSize, Long databaseId)
++			throws IOException {
+ 		bufferMgr =
+@@ -90,3 +95,8 @@
+ 		masterTable = new MasterTable(this);
+-		initDatabaseId();
++		if (databaseId == null) {
++			initDatabaseId();
++		}
++		else {
++			setDatabaseId(databaseId);
++		}
+ 		bufferMgr.clearCheckpoints();
+--- a/Ghidra/Framework/DB/src/main/java/db/buffers/LocalBufferFile.java
++++ b/Ghidra/Framework/DB/src/main/java/db/buffers/LocalBufferFile.java
+@@ -22,3 +22,4 @@
+ import ghidra.util.BigEndianDataConverter;
+ import ghidra.util.Msg;
++import ghidra.util.PlatformArchiveBuild;
+ import ghidra.util.datastruct.IntSet;
+@@ -232,5 +233,5 @@
+ 		raf = new RandomAccessFile(file, "rw");
+ 
+-		fileId = random.nextLong();
++		fileId = PlatformArchiveBuild.nextBufferId(random);
+ 	}
+ 
+--- a/Ghidra/Framework/FileSystem/src/main/java/ghidra/framework/store/db/PackedDBHandle.java
++++ b/Ghidra/Framework/FileSystem/src/main/java/ghidra/framework/store/db/PackedDBHandle.java
+@@ -22,3 +22,4 @@
+ import db.DBHandle;
+ import db.buffers.BufferFile;
++import db.buffers.BufferMgr;
+ import generic.jar.ResourceFile;
+@@ -45,3 +46,13 @@
+ 	public PackedDBHandle(String contentType) throws IOException {
+-		super();
++		this(contentType, null);
++	}
++
++	/**
++	 * Constructs a temporary packed database with an optional predetermined ID.
++	 * @param contentType user defined content type.
++	 * @param databaseId database ID, or null to generate one.
++	 * @throws IOException if database creation fails.
++	 */
++	public PackedDBHandle(String contentType, Long databaseId) throws IOException {
++		super(BufferMgr.DEFAULT_BUFFER_SIZE, BufferMgr.DEFAULT_CACHE_SIZE, databaseId);
+ 		this.contentType = contentType;
+--- a/Ghidra/Framework/FileSystem/src/main/java/ghidra/framework/store/local/ItemSerializer.java
++++ b/Ghidra/Framework/FileSystem/src/main/java/ghidra/framework/store/local/ItemSerializer.java
+@@ -18,3 +18,4 @@
+ import ghidra.util.BigEndianDataConverter;
+ import ghidra.util.MonitoredOutputStream;
++import ghidra.util.PlatformArchiveBuild;
+ import ghidra.util.exception.CancelledException;
+@@ -83,4 +84,8 @@
+ 			ZipEntry entry = new ZipEntry(ZIP_ENTRY_NAME);
+ 			entry.setSize(length);
+ 			entry.setMethod(ZipEntry.DEFLATED);
++			var buildTime = PlatformArchiveBuild.zipTime();
++			if (buildTime != null) {
++				entry.setTimeLocal(buildTime);
++			}
+ 			zipOut.putNextEntry(entry);
+--- a/Ghidra/Framework/SoftwareModeling/src/main/java/ghidra/program/database/data/CompositeDBAdapterV5V6.java
++++ b/Ghidra/Framework/SoftwareModeling/src/main/java/ghidra/program/database/data/CompositeDBAdapterV5V6.java
+@@ -19 +18,0 @@
+-import java.util.Date;
+@@ -26 +25,2 @@
++import ghidra.util.PlatformArchiveBuild;
+ import ghidra.util.UniversalID;
+@@ -161 +161 @@
+-				(new Date()).getTime());
++				PlatformArchiveBuild.changeTime());
+--- a/Ghidra/Framework/SoftwareModeling/src/main/java/ghidra/program/database/data/DataTypeComponentDB.java
++++ b/Ghidra/Framework/SoftwareModeling/src/main/java/ghidra/program/database/data/DataTypeComponentDB.java
+@@ -25,2 +25,3 @@
+ import ghidra.program.model.data.*;
++import ghidra.util.PlatformArchiveBuild;
+ 
+@@ -420,3 +421,3 @@
+ 				if (setLastChangeTime) {
+-					long timeNow = System.currentTimeMillis();
++					long timeNow = PlatformArchiveBuild.changeTime();
+ 					parent.setLastChangeTime(timeNow);
+--- a/Ghidra/Framework/SoftwareModeling/src/main/java/ghidra/program/database/data/DataTypeManagerDB.java
++++ b/Ghidra/Framework/SoftwareModeling/src/main/java/ghidra/program/database/data/DataTypeManagerDB.java
+@@ -292,4 +292,5 @@
+ 			if (openMode == OpenMode.CREATE) {
+ 				dbHandle = new PackedDBHandle(
+-					DataTypeArchiveContentHandler.DATA_TYPE_ARCHIVE_CONTENT_TYPE);
++					DataTypeArchiveContentHandler.DATA_TYPE_ARCHIVE_CONTENT_TYPE,
++					PlatformArchiveBuild.databaseId(packedDBfile.getName()));
+ 			}
+@@ -3123 +3124 @@
+-		mySourceArchive.setLastSyncTime(System.currentTimeMillis());
++		mySourceArchive.setLastSyncTime(PlatformArchiveBuild.changeTime());
+@@ -3717 +3718 @@
+-				td.setLastChangeTime(System.currentTimeMillis());
++				td.setLastChangeTime(PlatformArchiveBuild.changeTime());
+--- a/Ghidra/Framework/SoftwareModeling/src/main/java/ghidra/program/database/data/EnumDBAdapterV1.java
++++ b/Ghidra/Framework/SoftwareModeling/src/main/java/ghidra/program/database/data/EnumDBAdapterV1.java
+@@ -19 +18,0 @@
+-import java.util.Date;
+@@ -22 +21,2 @@
++import ghidra.util.PlatformArchiveBuild;
+ import ghidra.util.UniversalID;
+@@ -111 +111,2 @@
+-			record.setLongValue(EnumDBAdapter.ENUM_LAST_CHANGE_TIME_COL, (new Date()).getTime());
++			record.setLongValue(EnumDBAdapter.ENUM_LAST_CHANGE_TIME_COL,
++				PlatformArchiveBuild.changeTime());
+--- a/Ghidra/Framework/SoftwareModeling/src/main/java/ghidra/program/database/data/FunctionDefinitionDBAdapterV2.java
++++ b/Ghidra/Framework/SoftwareModeling/src/main/java/ghidra/program/database/data/FunctionDefinitionDBAdapterV2.java
+@@ -19 +18,0 @@
+-import java.util.Date;
+@@ -22 +21,2 @@
++import ghidra.util.PlatformArchiveBuild;
+ import ghidra.util.UniversalID;
+@@ -121 +121 @@
+-				(new Date()).getTime());
++				PlatformArchiveBuild.changeTime());
+--- a/Ghidra/Framework/SoftwareModeling/src/main/java/ghidra/program/database/data/SourceArchiveAdapterV0.java
++++ b/Ghidra/Framework/SoftwareModeling/src/main/java/ghidra/program/database/data/SourceArchiveAdapterV0.java
+@@ -24 +24,2 @@
++import ghidra.util.PlatformArchiveBuild;
+ import ghidra.util.UniversalID;
+@@ -80 +81 @@
+-		record.setLongValue(V0_ARCHIVE_ID_LAST_SYNC_TIME_COL, (new Date()).getTime());
++		record.setLongValue(V0_ARCHIVE_ID_LAST_SYNC_TIME_COL, PlatformArchiveBuild.changeTime());
+--- a/Ghidra/Framework/SoftwareModeling/src/main/java/ghidra/program/database/data/StructureDB.java
++++ b/Ghidra/Framework/SoftwareModeling/src/main/java/ghidra/program/database/data/StructureDB.java
+@@ -29,3 +29,4 @@
+ import ghidra.util.Lock.Closeable;
+ import ghidra.util.Msg;
++import ghidra.util.PlatformArchiveBuild;
+ import ghidra.util.exception.AssertException;
+@@ -1354 +1355 @@
+-			setLastChangeTime(System.currentTimeMillis());
++			setLastChangeTime(PlatformArchiveBuild.changeTime());
+--- a/Ghidra/Framework/SoftwareModeling/src/main/java/ghidra/program/database/data/TypedefDBAdapterV2.java
++++ b/Ghidra/Framework/SoftwareModeling/src/main/java/ghidra/program/database/data/TypedefDBAdapterV2.java
+@@ -19 +18,0 @@
+-import java.util.Date;
+@@ -22 +21,2 @@
++import ghidra.util.PlatformArchiveBuild;
+ import ghidra.util.UniversalID;
+@@ -116 +116 @@
+-				(new Date()).getTime());
++				PlatformArchiveBuild.changeTime());
+--- a/Ghidra/Framework/SoftwareModeling/src/main/java/ghidra/program/model/data/DataTypeImpl.java
++++ b/Ghidra/Framework/SoftwareModeling/src/main/java/ghidra/program/model/data/DataTypeImpl.java
+@@ -48 +48 @@
+-		this(path, name, null, null, System.currentTimeMillis(), NO_LAST_CHANGE_TIME, dataMgr);
++		this(path, name, null, null, PlatformArchiveBuild.changeTime(), NO_LAST_CHANGE_TIME, dataMgr);

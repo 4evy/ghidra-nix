@@ -1,0 +1,5 @@
+// Nix supplies host-native libraries and source-built Python wheels
+deps.removeAll {
+    it.name.startsWith('z3-') || it.name.endsWith('.whl') ||
+        it.name.startsWith('jpype1-') || it.name.startsWith('psutil-')
+}

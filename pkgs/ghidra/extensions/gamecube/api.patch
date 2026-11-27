@@ -1,0 +1,40 @@
+diff --git a/src/main/java/gamecubeloader/analyzer/CodeWarriorDemanglerAnalyzer.java b/src/main/java/gamecubeloader/analyzer/CodeWarriorDemanglerAnalyzer.java
+--- a/src/main/java/gamecubeloader/analyzer/CodeWarriorDemanglerAnalyzer.java
++++ b/src/main/java/gamecubeloader/analyzer/CodeWarriorDemanglerAnalyzer.java
+@@ -20,10 +20,9 @@ public class CodeWarriorDemanglerAnalyzer extends AbstractDemanglerAnalyzer {
+         "After a function is created, this analyzer will attempt to demangle " +
+             "the name and apply datatypes to parameters.";
+ 
+-    private CodeWarriorDemangler demangler = new CodeWarriorDemangler();
+-
+     public CodeWarriorDemanglerAnalyzer() {
+         super(NAME, DESCRIPTION);
++        demangler = new CodeWarriorDemangler();
+         setDefaultEnablement(true);
+     }
+ 
+diff --git a/src/main/java/gamecubeloader/GameCubeLoader.java b/src/main/java/gamecubeloader/GameCubeLoader.java
+--- a/src/main/java/gamecubeloader/GameCubeLoader.java
++++ b/src/main/java/gamecubeloader/GameCubeLoader.java
+@@ -28,7 +28,8 @@
+ import ghidra.app.util.Option;
+ import ghidra.app.util.OptionUtils;
+ import ghidra.app.util.bin.BinaryReader;
+ import ghidra.app.util.bin.ByteProvider;
++import ghidra.app.util.importer.options.BooleanOption;
+ import ghidra.app.util.opinion.BinaryLoader;
+ import ghidra.app.util.opinion.LoadException;
+ import ghidra.app.util.opinion.LoadSpec;
+@@ -169,4 +170,8 @@
+-		list.add(new Option(AUTOLOAD_MAPS_OPTION_NAME, true, Boolean.class, Loader.COMMAND_LINE_ARG_PREFIX + "-autoloadMaps"));
+-		list.add(new Option(ADD_RELOCATIONS_OPTION_NAME, false, Boolean.class, Loader.COMMAND_LINE_ARG_PREFIX + "-saveRelocations"));
+-		list.add(new Option(ADD_RESERVED_AND_HARDWAREREGISTERS, true, Boolean.class, Loader.COMMAND_LINE_ARG_PREFIX + "-addSystemMemorySections"));
+-		list.add(new Option(SPECIFY_BINARY_MEM_ADDRESSES, false, Boolean.class, Loader.COMMAND_LINE_ARG_PREFIX + "-specifyFileMemAddrs"));
++		list.add(new BooleanOption(AUTOLOAD_MAPS_OPTION_NAME, true,
++			Loader.COMMAND_LINE_ARG_PREFIX + "-autoloadMaps", null, null, false, null));
++		list.add(new BooleanOption(ADD_RELOCATIONS_OPTION_NAME, false,
++			Loader.COMMAND_LINE_ARG_PREFIX + "-saveRelocations", null, null, false, null));
++		list.add(new BooleanOption(ADD_RESERVED_AND_HARDWAREREGISTERS, true,
++			Loader.COMMAND_LINE_ARG_PREFIX + "-addSystemMemorySections", null, null, false, null));
++		list.add(new BooleanOption(SPECIFY_BINARY_MEM_ADDRESSES, false,
++			Loader.COMMAND_LINE_ARG_PREFIX + "-specifyFileMemAddrs", null, null, false, null));

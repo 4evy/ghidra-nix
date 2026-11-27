@@ -1,0 +1,39 @@
+From: ghidra-nix
+Subject: [PATCH] Preserve 32-bit Windows DWARF function type calling conventions
+
+Clang emits Borland DWARF convention codes for stdcall, fastcall, and
+thiscall. Function-pointer imports otherwise discard these before type
+interning, conflating callbacks with distinct ABIs. Windows compiler specs
+also default to stdcall, whereas an absent DW_AT_calling_convention means
+normal C calling convention, including for variadic kernel functions.
+
+Limit the interpretation to 32-bit x86 Windows compiler specs. Other
+architectures and existing object-pointer-based thiscall detection retain
+their current behavior.
+
+--- a/Ghidra/Features/Base/src/main/java/ghidra/app/util/bin/format/dwarf/DWARFDataTypeImporter.java
++++ b/Ghidra/Features/Base/src/main/java/ghidra/app/util/bin/format/dwarf/DWARFDataTypeImporter.java
+@@ -322,6 +322,21 @@ public class DWARFDataTypeImporter {
+-		if (foundThisParam) {
++		String convention = foundThisParam ? CompilerSpec.CALLING_CONVENTION_thiscall : null;
++		var language = prog.getGhidraProgram().getLanguage();
++		var compiler = prog.getGhidraProgram().getCompilerSpec();
++		if (!foundThisParam && language.getProcessor().toString().equals("x86") &&
++			dataTypeManager.getDataOrganization().getPointerSize() == 4 &&
++			compiler.getCompilerSpecID().toString().contains("windows")) {
++			// DW_CC_normal is the default when the attribute is absent
++			convention = switch ((int) diea.getUnsignedLong(DW_AT_calling_convention, 1)) {
++				case 1 -> "__cdecl";
++				case 0xb1 -> "__stdcall";  // DW_CC_BORLAND_stdcall
++				case 0xb3 -> "__fastcall"; // DW_CC_BORLAND_msfastcall
++				case 0xb5 -> "__thiscall"; // DW_CC_BORLAND_thiscall
++				default -> null;
++			};
++		}
++		if (convention != null) {
+ 			try {
+-				funcDef.setCallingConvention(CompilerSpec.CALLING_CONVENTION_thiscall);
++				funcDef.setCallingConvention(convention);
+ 			}
+ 			catch (InvalidInputException e) {
+ 				Msg.error(this, "Unexpected calling convention error", e);

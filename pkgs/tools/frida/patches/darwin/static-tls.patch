@@ -1,0 +1,14 @@
+--- a/subprojects/glib-networking/meson.build
++++ b/subprojects/glib-networking/meson.build
+@@ -200,7 +200,10 @@
+ subdir('tls')
+ 
+ # Will automatically pick it up from the cross file if defined
+-gnome.post_install(gio_querymodules: gio_module_dir)
++# Static backends have no installed shared-module cache to regenerate
++if build_shared
++  gnome.post_install(gio_querymodules: gio_module_dir)
++endif
+ 
+ summary({
+   'GnuTLS support': giomodules.contains('giognutls'),

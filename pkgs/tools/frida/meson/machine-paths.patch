@@ -1,0 +1,46 @@
+Keep generated files and include directories in their machine's build tree
+
+--- a/mesonbuild/interpreter/interpreter.py
++++ b/mesonbuild/interpreter/interpreter.py
+@@ -2996,7 +2996,8 @@
+         build_subdir = kwargs['build_subdir']
+         self.validate_build_subdir(build_subdir, output)
+ 
+-        ofile_rpath = os.path.join(self.subdir, build_subdir, output)
++        ofile_rpath = os.path.join(self.current_build_project().prefix + self.subdir,
++                                   build_subdir, output)
+         if ofile_rpath in self.configure_file_outputs:
+             mesonbuildfile = os.path.join(self.subdir, 'meson.build')
+             current_call = f"{mesonbuildfile}:{self.current_node.lineno}"
+@@ -3106,7 +3107,7 @@
+             install_tag = kwargs['install_tag']
+             self.build.data.append(build.Data([cfile], idir, idir_name, install_mode, self.subproject,
+                                               install_tag=install_tag, data_type='configure'))
+-        return mesonlib.File.from_built_file(self.subdir, output)
++        return mesonlib.File.from_built_file(ofile_path, ofile_fname)
+ 
+     def extract_incdirs(self, prospectives: T.List[T.Union[str, build.IncludeDirs]],
+                         is_d_import_dirs: bool = False
+--- a/mesonbuild/backend/ninjabackend.py
++++ b/mesonbuild/backend/ninjabackend.py
+@@ -3120,9 +3120,10 @@
+ 
+     @lru_cache(maxsize=None)
+-    def generate_inc_dir(self, compiler: 'Compiler', d: str, basedir: str, is_system: bool
++    def generate_inc_dir(self, compiler: 'Compiler', d: str, basedir: str, is_system: bool, build_prefix: str
+                          ) -> T.Tuple[ImmutableListProtocol[str], ImmutableListProtocol[str]]:
+         expdir = os.path.normpath(os.path.join(basedir, d))
+         srctreedir = os.path.normpath(os.path.join(self.build_to_src, expdir))
+         sargs = compiler.get_include_args(srctreedir, is_system)
++        expdir = os.path.normpath(os.path.join(build_prefix + basedir, d))
+         # There may be include dirs where a build directory has not been
+         # created for some source dir. For example if someone does this:
+@@ -3186,7 +3187,7 @@
+             # appended at once in the original (unreversed) order, making
+             # the *first*-listed directory appear first instead of last.
+             for d in reversed(i.incdirs):
+-                sargs, bargs = self.generate_inc_dir(compiler, d, basedir, i.is_system)
++                sargs, bargs = self.generate_inc_dir(compiler, d, basedir, i.is_system, i.build_project.prefix)
+                 commands += sargs
+                 commands += bargs
+             for d in i.extra_build_dirs:

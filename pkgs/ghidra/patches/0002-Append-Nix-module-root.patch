@@ -1,0 +1,23 @@
+diff --git a/Ghidra/Framework/Utility/src/main/java/utility/application/ApplicationUtilities.java b/Ghidra/Framework/Utility/src/main/java/utility/application/ApplicationUtilities.java
+--- a/Ghidra/Framework/Utility/src/main/java/utility/application/ApplicationUtilities.java
++++ b/Ghidra/Framework/Utility/src/main/java/utility/application/ApplicationUtilities.java
+@@ -59,6 +59,19 @@ public class ApplicationUtilities {
+ 					findApplicationRootDirsFromRepoConfig(applicationRootDir));
+ 			}
+ 		}
++		String nixGhidraHome = System.getenv("NIX_GHIDRAHOME");
++		if (nixGhidraHome != null && !nixGhidraHome.isEmpty()) {
++			try {
++				ResourceFile nixRoot =
++					new ResourceFile(new File(nixGhidraHome).getCanonicalPath());
++				if (!applicationRootDirs.contains(nixRoot)) {
++					applicationRootDirs.add(nixRoot);
++				}
++			}
++			catch (IOException e) {
++				Msg.error(ApplicationUtilities.class, "Invalid NIX_GHIDRAHOME: " + nixGhidraHome, e);
++			}
++		}
+ 		return applicationRootDirs;
+ 	}
+ 

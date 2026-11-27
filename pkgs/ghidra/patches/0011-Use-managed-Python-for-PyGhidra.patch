@@ -1,0 +1,70 @@
+diff --git a/Ghidra/RuntimeScripts/support/pyghidraRun b/Ghidra/RuntimeScripts/support/pyghidraRun
+--- a/Ghidra/RuntimeScripts/support/pyghidraRun
++++ b/Ghidra/RuntimeScripts/support/pyghidraRun
+@@ -17,14 +17,15 @@
+ VMARG_LIST="${VMARG_LIST} ${GHIDRA_JAVA_OPTIONS} ${PYGHIDRA_JAVA_OPTIONS}"
+ 
+ # Make sure Python3 is installed
+-if ! [ -x "$(command -v python3)" ] ; then
++python="${NIX_GHIDRA_PYTHON:-python3}"
++if ! [ -x "$(command -v "$python")" ] ; then
+ 	echo "Python 3 is not installed."
+ 	exit 1
+ fi
+ 
+ # Dev mode or production mode?
+ DEV_ARG=
+-INSTALL_DIR="${SCRIPT_DIR}/.."
++INSTALL_DIR="${GHIDRA_INSTALL_DIR:-${SCRIPT_DIR}/..}"
+ if [ ! -d "${INSTALL_DIR}/Ghidra" ]; then
+ 	DEV_ARG="--dev"
+ 	INSTALL_DIR="${SCRIPT_DIR}/../../.."
+@@ -32,4 +33,4 @@
+ 
+ PYGHIDRA_LAUNCHER="${INSTALL_DIR}/Ghidra/Features/PyGhidra/support/pyghidra_launcher.py"
+ 
+-python3 "${PYGHIDRA_LAUNCHER}" "${INSTALL_DIR}" ${DEV_ARG} ${VMARG_LIST} "$@"
++exec "$python" "${PYGHIDRA_LAUNCHER}" "${INSTALL_DIR}" ${DEV_ARG} ${VMARG_LIST} "$@"
+diff --git a/Ghidra/Features/PyGhidra/support/pyghidra_launcher.py b/Ghidra/Features/PyGhidra/support/pyghidra_launcher.py
+--- a/Ghidra/Features/PyGhidra/support/pyghidra_launcher.py
++++ b/Ghidra/Features/PyGhidra/support/pyghidra_launcher.py
+@@ -234,6 +234,13 @@
+             print('Skipping upgrade')
+             return False
+             
++def get_launch_args(python_cmd: List[str], install_dir: Path, headless: bool) -> List[str]:
++    if headless:
++        return python_cmd + ['-m', 'pyghidra.ghidra_launch', '--install-dir',
++                             str(install_dir), 'ghidra.app.util.headless.AnalyzeHeadless']
++    return python_cmd + ['-m', 'pyghidra', '-g', '--install-dir', str(install_dir)]
++
++
+ def main() -> None:
+     # Parse command line arguments
+     parser = argparse.ArgumentParser(prog=Path(__file__).name)
+@@ -245,6 +252,13 @@
+     
+     # Setup variables
+     install_dir: Path = Path(os.path.normpath(args.install_dir))
++    managed_python = os.environ.get('NIX_GHIDRA_PYTHON')
++    if managed_python:
++        if args.dev:
++            parser.error('--dev requires an unmanaged development environment')
++        py_args = get_launch_args([managed_python], install_dir, args.headless)
++        os.execv(managed_python, py_args + remaining)
++
+     pyghidra_dir: Path = install_dir / 'Ghidra' / 'Features' / 'PyGhidra'
+     dist_dir: Path = pyghidra_dir / 'pypkg' / 'dist'
+     venv_dir = get_ghidra_venv(install_dir, args.dev)
+@@ -313,10 +327,6 @@
+     # Launch PyGhidra
+     save_python_cmd(install_dir, python_cmd, args.dev)
+-    py_args: List[str] = python_cmd + ['-m']
+-    if args.headless:
+-        py_args += ['pyghidra.ghidra_launch', '--install-dir', str(install_dir), 'ghidra.app.util.headless.AnalyzeHeadless']
+-    else:
+-        py_args += ['pyghidra', '-g', '--install-dir', str(install_dir)]
++    py_args = get_launch_args(python_cmd, install_dir, args.headless)
+     if args.console:
+         subprocess.call(py_args + remaining)
+     else:

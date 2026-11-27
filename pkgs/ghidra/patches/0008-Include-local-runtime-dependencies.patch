@@ -1,0 +1,15 @@
+diff --git a/build.gradle b/build.gradle
+--- a/build.gradle
++++ b/build.gradle
+@@ -423,7 +423,10 @@ List<String> getExternalRuntimeDependencies(Project project, Configuration config
+ 		// if the dependency is an external jar
+-		if (dep instanceof ExternalDependency) { 	
++		if (dep instanceof FileCollectionDependency) {
++			list.addAll(dep.files.files.collect { it.absolutePath })
++		}
++		else if (dep instanceof ExternalDependency) {
+ 			String name = dep.getName()
+ 			Set<String> classifiers = dep.artifacts.classifier
+ 			String group = dep.getGroup()
+ 			String version = dep.getVersion()	
+ 			String searchString = name

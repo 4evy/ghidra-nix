@@ -1,0 +1,44 @@
+{
+  "source_files": [
+    "lib/xboxkrnl/xboxkrnl.h",
+    "lib/xboxkrnl/xboxdef.h",
+    "lib/xboxkrnl/ntstatus.h",
+    "lib/xboxkrnl/xboxkrnl.exe.def",
+    "LICENSES/CC0-1.0.txt"
+  ],
+  "create_file_parameters": [
+    "PHANDLE",
+    "ACCESS_MASK",
+    "POBJECT_ATTRIBUTES",
+    "PIO_STATUS_BLOCK",
+    "PLARGE_INTEGER",
+    "ULONG",
+    "ULONG",
+    "ULONG",
+    "ULONG"
+  ],
+  "provenance": {
+    "platform": "Original Xbox only (2001), not Xbox 360, One, or Series",
+    "revision": "fafbe41b48fa00a31b79dd49ad1f86a30adcdd9e",
+    "source_nar_hash": "sha256-Dse4eGo6voHl4b+lZeKASbexSjb0fdiyXC6RgRdU2Lg=",
+    "license": "CC0-1.0",
+    "target": "i386-pc-win32",
+    "architecture": "32-bit little-endian x86, Pentium III",
+    "abi": "Microsoft x86, ILP32, stdcall/cdecl/fastcall as declared by nxdk",
+    "ghidra_language": "x86:LE:32:default",
+    "ghidra_compiler": "windows",
+    "import_artifact": "xbox-i686.dll",
+    "intermediate_object": "xbox-i686.o (COFF, not the Ghidra import artifact)",
+    "debug_format": "DWARF 4 in PE",
+    "function_carrier_prefix": "ghidra_type_",
+    "data_carrier_prefix": "ghidra_typeinfo_",
+    "ordinal_source": "source/lib/xboxkrnl/xboxkrnl.exe.def",
+    "xapi": "Not included: nxdk has no XAPI-compatible header set, and its HAL launch APIs are not XDK ABI substitutes",
+    "representative_invariants": {
+      "NtCreateFile": "NTSTATUS stdcall, nine parameters, ordinal 190",
+      "DbgPrint": "ULONG cdecl (PCSTR Format, ...), ordinal 8",
+      "OBJECT_ATTRIBUTES": "12 bytes, RootDirectory/ObjectName/Attributes",
+      "IO_STATUS_BLOCK": "8 bytes"
+    }
+  }
+}

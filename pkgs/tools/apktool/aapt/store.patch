@@ -1,0 +1,60 @@
+--- a/brut.apktool/apktool-lib/src/main/java/brut/androlib/res/AaptManager.java
++++ b/brut.apktool/apktool-lib/src/main/java/brut/androlib/res/AaptManager.java
+@@ -17,10 +17,7 @@
+ package brut.androlib.res;
+ 
+ import brut.androlib.exceptions.AndrolibException;
+-import brut.common.BrutException;
+-import brut.util.Jar;
+ import brut.util.OS;
+-import brut.util.OSDetection;
+ 
+ import java.io.File;
+ 
+@@ -35,36 +32,7 @@
+     }
+ 
+     public static File getBinaryFile() throws AndrolibException {
+-        String binName = getBinaryName();
+-
+-        if (!OSDetection.is64Bit()) {
+-            throw new AndrolibException(binName + " binaries are not available for 32-bit platforms.");
+-        }
+-
+-        StringBuilder binPath = new StringBuilder("/prebuilt/");
+-        if (OSDetection.isUnix()) {
+-            binPath.append("linux"); // ELF 64-bit LSB executable, x86-64
+-        } else if (OSDetection.isMacOSX()) {
+-            binPath.append("macosx"); // fat binary x86_64 + arm64
+-        } else if (OSDetection.isWindows()) {
+-            binPath.append("windows"); // x86_64
+-        } else {
+-            throw new AndrolibException("Could not identify platform: " + OSDetection.returnOS());
+-        }
+-        binPath.append('/');
+-        binPath.append(binName);
+-        if (OSDetection.isWindows()) {
+-            binPath.append(".exe");
+-        }
+-
+-        File binFile;
+-        try {
+-            binFile = Jar.getResourceAsFile(AaptManager.class, binPath.toString(), binName + "_");
+-        } catch (BrutException ex) {
+-            throw new AndrolibException(ex);
+-        }
+-        setBinaryExecutable(binFile);
+-        return binFile;
++        return new File("@aapt2@");
+     }
+ 
+     private static void setBinaryExecutable(File binFile) throws AndrolibException {
+@@ -71,7 +39,7 @@
+         if (!binFile.isFile() || !binFile.canRead()) {
+             throw new AndrolibException("Could not read aapt binary: " + binFile.getPath());
+         }
+-        if (!binFile.setExecutable(true)) {
++        if (!binFile.canExecute() && !binFile.setExecutable(true)) {
+             throw new AndrolibException("Could not set aapt binary as executable: " + binFile.getPath());
+         }
+     }

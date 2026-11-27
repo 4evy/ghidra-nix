@@ -1,0 +1,10 @@
+diff --git a/src/adb/AdbConfiguration.ts b/src/adb/AdbConfiguration.ts
+--- a/src/adb/AdbConfiguration.ts
++++ b/src/adb/AdbConfiguration.ts
+@@ -155,5 +155,5 @@
+ export const parseAdbVersionOutput = (stdout: string): AdbClientIdentity => {
+-  const build = /^Version\s+(\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]+)?)\s*$/mu.exec(
++  const build = /^Version\s+(\d+\.\d+\.\d+(?:p\d+)?(?:[-+][0-9A-Za-z.-]+)?)\s*$/mu.exec(
+     stdout,
+   );
+   // The literal delimiter and line ending belong to the protocol; path
