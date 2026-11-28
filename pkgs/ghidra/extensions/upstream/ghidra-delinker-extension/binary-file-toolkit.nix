@@ -16,6 +16,16 @@ maven.buildMavenPackage (finalAttrs: {
   };
   mvnHash = "sha256-vj6TVBN78pQ3C06LVqHK6J5VqZI0fuVBEsmmB+OU7kA=";
 
+  # Pin the Surefire version available in the offline Maven cache
+  postPatch = ''
+    substituteInPlace pom.xml --replace-fail '<plugins>' '<plugins>
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-surefire-plugin</artifactId>
+        <version>3.6.0</version>
+      </plugin>'
+  '';
+
   installPhase = ''
     runHook preInstall
     mkdir -p "$out/"
