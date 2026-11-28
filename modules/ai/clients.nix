@@ -106,6 +106,18 @@ let
     cp ${configs.omp} "$out/.mcp.json"
     cp ${ompManifest} "$out/.claude-plugin/plugin.json"
   '';
+  ompRuntime = config.programs.ghidra.package.pyghidraRuntime;
+  ompSettings = json.generate "ghidra-omp-settings.json" {
+    disassembler.backend = "ghidra";
+    ghidra = {
+      installDir = ompRuntime.installDirectory;
+      python = lib.meta.getExe' ompRuntime "ghidra-python";
+    };
+  };
+  ompEnvironment = {
+    JAVA_HOME = toString ompRuntime.jdk.home;
+    PI_CONFIG_FILES = toString ompSettings;
+  };
   launchers = lib.attrsets.genAttrs names (
     name:
     let
@@ -122,6 +134,7 @@ let
         instructionsFile = toString cfg.instructionsFile;
         extension = if name == "pi" then toString piExtension else toString ompExtension;
         privateServer = name == "opencode" && cfg.clients.opencode.privateServer;
+        runtimeEnvironment = if name == "omp" then ompEnvironment else null;
       };
       launcher = pkgs.writeShellScriptBin "ghidra-${name}" ''
         exec ${python.interpreter} ${./launch.py} ${spec} "$@"
@@ -221,6 +234,13 @@ let
         '';
       };
     }
+    // lib.attrsets.optionalAttrs (name == "omp") {
+      runtimeEnvironment = lib.options.mkOption {
+        type = lib.types.attrsOf lib.types.str;
+        readOnly = true;
+        description = "JDK and OMP settings overlay for the configured Ghidra runtime.";
+      };
+    }
     // lib.attrsets.optionalAttrs (name == "claude") {
       desktopConfigFile = lib.options.mkOption {
         type = lib.types.path;
@@ -285,6 +305,9 @@ in
         {
           configFile = toString configs.${name};
           finalPackage = launchers.${name};
+        }
+        // lib.attrsets.optionalAttrs (name == "omp") {
+          runtimeEnvironment = ompEnvironment;
         }
         // lib.attrsets.optionalAttrs (name == "claude") {
           desktopConfigFile = toString (

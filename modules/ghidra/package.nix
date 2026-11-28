@@ -34,29 +34,29 @@ let
   extensions = lib.lists.unique ((package.selectedExtensions or [ ]) ++ cfg.extensions);
   extended = if cfg.extensions == [ ] then package else package.withExtensions (_: extensions);
   # installDirectory remains the full client while moduleRoot adds extensions
-  client =
-    if cfg.pyghidra.enable then
-      packages.ghidra-pyghidra.override {
-        ghidra = extended;
-        jdk25 = package.jdk;
-        inherit (package.pythonPackages) pyghidra ghidratrace;
-      }
+  pythonClient = packages.ghidra-pyghidra.override {
+    ghidra = extended;
+    jdk25 = package.jdk;
+    inherit (package.pythonPackages) pyghidra ghidratrace;
+  };
+  configureClient =
+    client:
+    if defaults == { } && cfg.environment == { } && cfg.extraPackages == [ ] then
+      client
     else
-      extended;
+      wrap {
+        name = "ghidra-configured-${client.version or "client"}";
+        package = client;
+        inherit (cfg) environment extraPackages;
+        environmentDefaults = defaults;
+      };
+  pyghidraRuntime = configureClient pythonClient;
 in
-(
-  if defaults == { } && cfg.environment == { } && cfg.extraPackages == [ ] then
-    client
-  else
-    wrap {
-      name = "ghidra-configured-${client.version or "client"}";
-      package = client;
-      inherit (cfg) environment extraPackages;
-      environmentDefaults = defaults;
-    }
-)
+(if cfg.pyghidra.enable then pyghidraRuntime else configureClient extended)
 // {
   # AI backends share the selected installation without nesting this wrapper
   unconfiguredPackage = package;
+  # Headless clients need the same runtime even without PyGhidra desktop launching
+  inherit pyghidraRuntime;
   selectedExtensions = extensions;
 }

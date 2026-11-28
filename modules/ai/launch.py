@@ -46,6 +46,12 @@ def main():
     config = spec["configFile"]
     user_args = [*spec["extraArgs"], *sys.argv[2:]]
     if client == "omp":
+        environment = spec["runtimeEnvironment"]
+        if inherited := os.environ.get("PI_CONFIG_FILES"):
+            environment["PI_CONFIG_FILES"] = os.pathsep.join(
+                (inherited, environment["PI_CONFIG_FILES"])
+            )
+        os.environ.update(environment)
         spec["instructions"] = Path(spec["instructionsFile"]).read_text(
             encoding="utf-8"
         )

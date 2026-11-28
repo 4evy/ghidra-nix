@@ -52,6 +52,12 @@ you set its `package` option. MCP backends start on demand, with no persistent
 service or public listener enabled by default. Backends have separate
 analysis state, not one shared GUI session.
 
+`ghidra-omp` also selects Ghidra for OMP's native `read` binary views and
+`dsm` database API. It uses the profile's Ghidra installation, extensions,
+JDK, and Python instead of downloading another runtime. Native OMP databases
+and MCP projects remain separate. Close any already-open OMP Ghidra database
+before switching runtimes; OMP otherwise reuses its live worker.
+
 ## Customize
 
 ```nix
