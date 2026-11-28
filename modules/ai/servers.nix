@@ -200,8 +200,11 @@ in
     }
     (lib.modules.mkIf config.programs.ghidra.enable {
       programs.ghidra.ai.servers = {
-        rea.command = lib.modules.mkDefault (lib.meta.getExe config.programs.rea.finalPackage);
-        rea.args = lib.modules.mkDefault [ "mcp" ];
+        rea = {
+          enable = lib.modules.mkDefault false;
+          command = lib.modules.mkDefault (lib.meta.getExe config.programs.rea.finalPackage);
+          args = lib.modules.mkDefault [ "mcp" ];
+        };
         reva = {
           enable = lib.modules.mkDefault (cfg.extensionPackages.reva != null);
           command = lib.modules.mkDefault (lib.meta.getExe reva);
@@ -220,11 +223,12 @@ in
             if cfg.backend.mode == "spawn" then bridge.environmentFile else null
           );
         };
-        jadx.command = lib.modules.mkDefault (lib.meta.getExe packages.jadx-headless-mcp);
+        jadx = {
+          enable = lib.modules.mkDefault false;
+          command = lib.modules.mkDefault (lib.meta.getExe packages.jadx-headless-mcp);
+        };
         rea-nativeaot = {
-          enable = lib.modules.mkDefault (
-            pkgs.stdenv.hostPlatform.isLinux && cfg.extensionPackages.nativeaot != null
-          );
+          enable = lib.modules.mkDefault false;
           command = lib.modules.mkDefault (lib.meta.getExe nativeaot);
         };
       };

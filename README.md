@@ -34,8 +34,10 @@ Enable it:
 programs.ghidra.enable = true;
 ```
 
-This includes extensions, PyGhidra, [REA](https://github.com/morluto/rea), MCP
-servers, and AI-client launchers
+This includes extensions, PyGhidra, the Ghidra and ReVa MCP servers, and
+AI-client launchers. [REA](https://github.com/morluto/rea), its NativeAOT
+server, and JADX are opt-in.
+REA uses official Frida release binaries; it does not compile Frida or V8.
 
 After applying your configuration, run `ghidra`, `ghidra-python`, or an AI
 client from your target directory:
@@ -45,10 +47,10 @@ ghidra-codex
 # Also: ghidra-claude, ghidra-opencode, ghidra-pi, ghidra-omp
 ```
 
-Bring your own client credentials. `ghidra-claude` expects `claude` on your
-`PATH` by default. MCP backends start on demand, with no persistent service
-or public listener enabled by default. Backends have separate analysis state,
-not one shared GUI session
+Bring your own client credentials. Launchers use the client on `PATH` unless
+you set its `package` option. MCP backends start on demand, with no persistent
+service or public listener enabled by default. Backends have separate
+analysis state, not one shared GUI session.
 
 ## Customize
 
@@ -57,7 +59,8 @@ programs.ghidra = {
   enable = true;
   headless.maxMemory = "8G";
   ai.clients.claude.enable = false;
-  ai.servers.jadx.enable = false;
+  ai.servers.rea.enable = true;
+  ai.servers.jadx.enable = true;
 };
 ```
 

@@ -16,7 +16,6 @@ let
     unicorn = withDarwinSigning pkgs.unicorn;
     inherit withDarwinSigning;
   };
-  fridaCore = callPackage ./frida/core.nix { };
 in
 {
   cutter-compatible = callPackage ./cutter/package.nix { };
@@ -24,8 +23,8 @@ in
   jadx-headless-mcp = callPackage ./jadx/package.nix { };
   apktool-source = callPackage ./apktool/package.nix { };
   evmole-wasm = callPackage ./evmole/package.nix { };
-  frida-core = fridaCore;
-  frida-node = callPackage ./frida/package.nix { inherit fridaCore; };
+  frida-core = callPackage ./frida/core.nix { };
+  frida-node = callPackage ./frida/package.nix { };
   node-pty = callPackage ./node-pty/package.nix { };
   rolldown-binding = callPackage ./rolldown/package.nix { };
   zip-js = callPackage ./zip-js/package.nix { };

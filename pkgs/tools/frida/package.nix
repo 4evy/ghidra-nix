@@ -1,112 +1,71 @@
 {
   lib,
   stdenv,
-  buildPackages,
-  callPackage,
   buildNpmPackage,
   fetchNpmDeps,
   fetchurl,
-  nodejs_26,
-  meson,
-  ninja,
-  pkg-config,
-  python3,
-  fridaCore ? callPackage ./core.nix { },
+  nodejs_24,
 }:
 let
-  version = fridaCore.version;
-  src =
-    (fetchurl {
-      name = "frida-${version}.tgz";
-      url = "https://registry.npmjs.org/frida/-/frida-${version}.tgz";
-      hash = "sha256-Xq6NkK2a2NPYI4KhlyOTZKwSmZZL25k/Tn+m5Z1IN0M=";
-    }).overrideAttrs
-      (old: {
-        passthru = (old.passthru or { }) // {
-          updateScript = fridaCore.updateScript;
-        };
-      });
-  lockfile = "${fridaCore.src}/subprojects/frida-node/package-lock.json";
-  postPatch = ''
-    cp ${lockfile} package-lock.json
-    chmod u+w package-lock.json
-    substituteInPlace meson.build \
-      --replace-fail "dependency('frida-core-1.0', default_options:" \
-        "dependency('frida-core-1.0', static: true, default_options:"
-    # Nested npm ci installs fresh, unpatched TypeScript launcher shebangs
-    substituteInPlace src/tsc.py \
-      --replace-fail '[npm, "exec", "tsc"]' \
-        '[Path("${lib.meta.getExe buildPackages.nodejs_26}"), Path("node_modules/typescript/lib/tsc.js")]'
-  '';
+  release = import ./source.nix;
+  inherit (release) version;
+  asset = release.platforms.${stdenv.hostPlatform.system}.node;
+  binding = fetchurl {
+    url = "https://github.com/frida/frida/releases/download/${version}/frida-v${version}-napi-v8-${asset.target}.tar.gz";
+    inherit (asset) hash;
+  };
+  lockfile = fetchurl {
+    url = "https://raw.githubusercontent.com/frida/frida-node/${release.lockRevision}/package-lock.json";
+    hash = release.lockHash;
+  };
 in
 buildNpmPackage (finalAttrs: {
   pname = "frida-node";
-  inherit version src postPatch;
-  nodejs = nodejs_26;
-  npmDeps =
-    (fetchNpmDeps {
-      name = "frida-node-npm-deps";
-      inherit (finalAttrs) src postPatch;
-      patches = finalAttrs.patches or [ ];
-      dontConfigure = true;
-      hash = "sha256-RH98imT4Kfhc2pNUNlDbzPeJ65u/OF07jO5PRcEfvZ8=";
-    }).overrideAttrs
-      (old: {
-        passthru = (old.passthru or { }) // {
-          updateScript = fridaCore.updateScript;
-        };
-      });
-  npmRebuildFlags = [ "--ignore-scripts" ];
-  nativeBuildInputs = [
-    meson
-    ninja
-    pkg-config
-    python3
-  ];
-  buildInputs = [ fridaCore ];
-  dontUseMesonConfigure = true;
-  env = {
-    NODE_INCLUDE_PATH = "${nodejs_26}/include/node";
-    npm_config_offline = "true";
+  inherit version;
+  src = fetchurl {
+    url = "https://registry.npmjs.org/frida/-/frida-${version}.tgz";
+    hash = release.npmHash;
   };
-  configurePhase = ''
-    runHook preConfigure
-    cp ${./abi-bits.py} scripts/fetch-abi-bits.py
-    # JITs use separate executable mappings, never an executable addon stack
-    meson setup build --prefix="$out" --libdir=lib --buildtype=release \
-      ${lib.strings.optionalString stdenv.hostPlatform.isLinux "-Dc_link_args=-Wl,-z,noexecstack"} \
-      --wrap-mode=nodownload
-    runHook postConfigure
+  npmDeps = fetchNpmDeps {
+    name = "frida-node-npm-deps";
+    inherit (finalAttrs) src postPatch dontConfigure;
+    hash = release.npmDepsHash;
+  };
+  nodejs = nodejs_24;
+  postPatch = ''
+    cp ${lockfile} package-lock.json
   '';
-  buildPhase = ''
-    runHook preBuild
-    ninja -C build -j"$NIX_BUILD_CORES"
-    runHook postBuild
-  '';
+  # Frida's install script falls back to a full source build; never run it
+  npmInstallFlags = [ "--omit=dev" ];
+  npmRebuildFlags = [ "--ignore-scripts" ];
+  dontConfigure = true;
+  dontBuild = true;
+  dontStrip = true;
+  dontPatchELF = true;
+
   installPhase = ''
     runHook preInstall
-    ninja -C build install
-    npm prune --omit=dev --ignore-scripts
-    cp -r node_modules "$out/lib/node_modules/frida/"
+    tar -xzf ${binding} build/frida_binding.node
+    mkdir -p "$out/lib/node_modules/frida"
+    cp -r build node_modules package.json README.md "$out/lib/node_modules/frida/"
     runHook postInstall
   '';
+
   passthru = {
-    core = fridaCore;
-    inherit lockfile;
+    inherit binding lockfile;
     moduleDirectory = "${finalAttrs.finalPackage}/lib/node_modules/frida";
-    updateScript = fridaCore.updateScript;
   };
   meta = {
-    description = "Source-built Frida dynamic instrumentation Node.js bindings";
+    description = "Official prebuilt Frida Node.js bindings";
     homepage = "https://frida.re";
-    license = with lib.licenses; [
-      lgpl2Plus
-      wxWindowsException31
+    license = [
+      lib.licenses.lgpl2Plus
+      lib.licenses.wxWindowsException31
     ];
-    platforms = [
-      "x86_64-linux"
-      "aarch64-linux"
-      "aarch64-darwin"
+    platforms = builtins.attrNames release.platforms;
+    sourceProvenance = [
+      lib.sourceTypes.fromSource
+      lib.sourceTypes.binaryNativeCode
     ];
   };
 })

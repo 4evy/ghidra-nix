@@ -7,7 +7,6 @@
 let
   pkgs = ghidraPkgs;
   cfg = config.programs.ghidra.ai;
-  packages = import ../../default.nix { inherit pkgs; };
   names = [
     "opencode"
     "pi"
@@ -159,19 +158,11 @@ let
       };
       package = lib.options.mkPackageOption pkgs name {
         nullable = true;
-        default =
-          if name == "claude" then
-            null
-          else
-            {
-              pi = "pi-coding-agent";
-            }
-            .${name} or name;
+        default = null;
         extraDescription = ''
-          Null uses command from PATH without installing a client. Claude
-          defaults to null so enabling Ghidra does not require unfree policy.
-          Pi needs Pi.Dev 1.4+ with native MCP. OMP needs native
-          extension-package MCP discovery, provided by the pinned nixpkgs.
+          Null uses the command from PATH. Select a package to pin the client.
+          OpenCode needs 2.x, Pi needs 1.4+ with native MCP, and OMP needs
+          native extension-package MCP discovery.
         '';
       };
       command = lib.options.mkOption {
@@ -294,9 +285,6 @@ in
         {
           configFile = toString configs.${name};
           finalPackage = launchers.${name};
-          package = lib.modules.mkIf (name == "opencode") (
-            lib.modules.mkDefault packages.opencode-compatible
-          );
         }
         // lib.attrsets.optionalAttrs (name == "claude") {
           desktopConfigFile = toString (
