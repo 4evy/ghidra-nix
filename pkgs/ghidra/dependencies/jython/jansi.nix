@@ -20,7 +20,7 @@ let
 in
 stdenv.mkDerivation (finalAttrs: {
   pname = "ghidra-jansi-native";
-  # Jython 2.7.4 embeds JLine 2.14.6 / Jansi 1.12, built against native 1.6
+  # Jython embeds JLine 2.14.6 / Jansi 1.12, built against native 1.6
   # Native 1.8 initializes HAVE_TTYNAME, absent from those embedded Java classes
   version = "1.6";
   src = fetchFromGitHub {

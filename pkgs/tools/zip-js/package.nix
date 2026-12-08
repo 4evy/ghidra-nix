@@ -8,18 +8,18 @@
   zlibWasm ? callPackage ./zlib.nix { },
 }:
 let
-  revision = "9f42e4694a3f72dbdfe8186a2ff3e0f9a226014a";
+  revision = "f580fba789eb5eae54eb559267735eb2ecd4bc2d";
 in
 buildNpmPackage (finalAttrs: {
   pname = "zip-js";
-  version = "2.25.0";
+  version = "2.25.1";
   src = fetchurl {
     name = "zip.js-${finalAttrs.version}.tar.gz";
     url = "https://codeload.github.com/gildas-lormeau/zip.js/tar.gz/${revision}";
-    hash = "sha256-87PIxJNSYBSvNdDqRgdxJw7iomuHJ4fYL7lbKV64Fk8=";
+    hash = "sha256-F6c22QF4xOJwy193gopl8RmFip3mKOAyyu74N8tjD3g=";
   };
   nodejs = nodejs_26;
-  npmDepsHash = "sha256-mnalQeVThQwYc4bOoTQmJDnIqj1I00oJPuMOEliBcx0=";
+  npmDepsHash = "sha256-Y+uirGkkclMLjdIchO6qo3WRSWTLlY8rpky50SdhMN4=";
   npmRebuildFlags = [ "--ignore-scripts" ];
   npmPackFlags = [ "--ignore-scripts" ];
   postConfigure = ''

@@ -21,8 +21,8 @@ let
   source = fetchFromGitHub {
     owner = "pwndbg";
     repo = "pwndbg";
-    rev = "42884d42485c66788636e44a3f10cbd7ed834652";
-    hash = "sha256-vHPiuXu71+G/U30QbsUhU9yuBeCWVj6FJN0k2KjSEKs=";
+    rev = "bf21a38e52733d417f2a2531bacbe45566bb5376";
+    hash = "sha256-4f/OxHReY9qKjz7lY+FiSQokRsf5oZ0IzNe7AAngpBY=";
   };
 
   runtimePython = python3.override (old: {
@@ -83,7 +83,7 @@ let
 in
 stdenvNoCC.mkDerivation (finalAttrs: {
   pname = "pwndbg";
-  version = "2026.10.28-unstable-2026-11-26";
+  version = "2026.10.28-unstable-2026-12-08";
   src = source;
   dontUnpack = true;
   dontBuild = true;

@@ -43,17 +43,17 @@ let
 in
 buildNpmPackage (finalAttrs: {
   pname = "rea-agents";
-  version = "6.10.1";
+  version = "7.0.0";
   src = fetchFromGitHub {
     owner = "morluto";
     repo = "rea";
     tag = "rea-agents-${finalAttrs.version}";
-    hash = "sha256-2ulhZ2GXe1xOHKLNuJo9mTivy4OTiWP9VLHEXnpn5YI=";
+    hash = "sha256-+DA+CxBJEP01art536xBq9KLHjry7EulyO2Y1nPtB1k=";
   };
   # Preserve the full Android-tools build identity, including its pN suffix
   patches = [ ./adb.patch ];
   nodejs = nodejs_26;
-  npmDepsHash = "sha256-cXQSwTmmu0sDcnFjpmdmaj01PU6gB0UZ+kp0T8EHKH4=";
+  npmDepsHash = "sha256-byW3BYgr6QA34y3ohF+fACw9cmPDImS1JrebCbfT2oA=";
   npmRebuildFlags = [ "--ignore-scripts" ];
   npmPackFlags = [ "--ignore-scripts" ];
   npmPruneFlags = [ "--ignore-scripts" ];
@@ -71,14 +71,12 @@ buildNpmPackage (finalAttrs: {
     substituteInPlace src/ghidra/GhidraReleasePolicy.ts \
       --replace-fail 'SUPPORTED_GHIDRA_VERSION = "12.2"' 'SUPPORTED_GHIDRA_VERSION = "${ghidra.version}"' \
       --replace-fail 'SUPPORTED_GHIDRA_JAVA_MAJOR = 25' 'SUPPORTED_GHIDRA_JAVA_MAJOR = ${lib.versions.major jdk.version}'
-    # Keep the worker's exact producer contract and reported identity aligned
-    substituteInPlace src/evm/EvmoleProviderIdentity.ts \
-      --replace-fail 'version: "evmole@0.9.3"' 'version: "evmole@${evmoleWasm.version}"'
-    substituteInPlace src/evm/EvmoleInterfaceWorker.ts src/evm/EvmoleInterfaceProvider.ts \
-      --replace-fail 'version: z.literal("0.9.3")' 'version: z.literal("${evmoleWasm.version}")'
+    # Provider and worker share the generated producer identity
+    substituteInPlace src/generatedPackageMetadata.ts \
+      --replace-fail 'evmoleVersion: "0.10.1"' 'evmoleVersion: "${evmoleWasm.version}"'
     # Capture evidence records the decoder release actually used at runtime
     substituteInPlace src/browser/history/CaptureProviderIdentities.ts \
-      --replace-fail 'zip.js@2.15.0' 'zip.js@${zipJs.version}'
+      --replace-fail 'zip.js@2.25.0' 'zip.js@${zipJs.version}'
   '';
   buildPhase = ''
     runHook preBuild

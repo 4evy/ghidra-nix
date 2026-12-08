@@ -14,13 +14,13 @@ let
 in
 buildAddon (finalAttrs: {
   pname = "rolldown-binding";
-  version = "1.3.4";
+  version = "1.4.0";
   src = fetchurl {
     name = "rolldown-${finalAttrs.version}.tar.gz";
     url = "https://codeload.github.com/rolldown/rolldown/tar.gz/refs/tags/v${finalAttrs.version}";
-    hash = "sha256-wfmCTKNh12PqrX+sxTZtF8cMX2+z10pv79NmAZEhg2s=";
+    hash = "sha256-nMN8AfFRxFs8e9IHtSQpQSn0zztyzf70QRtui5m3jVI=";
   };
-  cargoHash = "sha256-yZNOvzwoh9hzzvItY5tZlhIRgQrFYMrHdt/brNeS+cU=";
+  cargoHash = "sha256-mgoKYwjs0knidcUfV4GEe0DZsZvivh8O6+arwzmZqh8=";
   nativeBuildInputs = [ cmake ];
   dontUseCmakeConfigure = true;
   cargoPackage = "rolldown_binding";

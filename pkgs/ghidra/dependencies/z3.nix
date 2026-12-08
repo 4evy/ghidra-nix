@@ -19,13 +19,13 @@ in
 }).overrideAttrs
   (
     finalAttrs: previousAttrs: {
-      version = "5.4.1";
+      version = "5.5.0";
 
       src = fetchFromGitHub {
         owner = "Z3Prover";
         repo = "z3";
         rev = "z3-${finalAttrs.version}";
-        hash = "sha256-wac7ZB8HOFxcw5fdOfWu8wiMHFQ/z+dLMJE4Q32xbsI=";
+        hash = "sha256-lsnYwFLk2yDBCRCSi2YcfSO9STM3FKK8QYBbZdHi/sE=";
       };
 
       strictDeps = true;

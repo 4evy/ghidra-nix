@@ -8,12 +8,12 @@
 }:
 (python3Packages.jpype1.override { openjdk = jdk25; }).overridePythonAttrs (
   finalAttrs: old: {
-    version = "1.7.1";
+    version = "1.8.1";
     src = fetchFromGitHub {
       owner = "jpype-project";
       repo = "jpype";
       tag = "v${finalAttrs.version}";
-      hash = "sha256-6QKX43XyyBCwOxunQz8lFV1Svh/IXjLtpElbWEx37QQ=";
+      hash = "sha256-vAczoHERI0VNR2pUB9GrKQ8lz8U27phPLDZMYFRA8XY=";
     };
     build-system = [ python3Packages.scikit-build-core ];
     nativeBuildInputs = old.nativeBuildInputs ++ [

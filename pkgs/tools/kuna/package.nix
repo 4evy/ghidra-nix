@@ -7,17 +7,17 @@
   withDarwinSigning,
 }:
 let
-  revision = "f512b42106136096817990e6c04cd324b61f6c38";
+  revision = "c18463ad6ec508ab3e74cbc099cbdc10dd546a92";
   common = {
     pname = "kuna";
-    version = "1.1007";
+    version = "1.1016";
     src = fetchurl {
       url = "https://github.com/Noelo-Lab/kuna/archive/${revision}.tar.gz";
-      hash = "sha256-XWhXm3Z4VbzA8iw8VPLzYGHEiygIW8Ye38kcNutnWEo=";
+      hash = "sha256-BYeKwc/5SyXRPjYpo+qMbuG8heYLJanlOrpCZAD2DeE=";
       passthru.rev = revision;
     };
     sourceRoot = "kuna-${revision}/decompiler";
-    cargoHash = "sha256-z22PrtMo5z3uZAe3+Qc//mjxHEoOrfk1TpXZuARaYSg=";
+    cargoHash = "sha256-EgCUP8J3NopinFx2NzvtGbH1eJ0vbVYRQIs72s7MIko=";
     doCheck = false;
   };
   # The spec compiler runs on the build machine, including for cross builds

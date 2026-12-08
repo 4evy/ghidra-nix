@@ -19,10 +19,10 @@ let
 in
 stdenvNoCC.mkDerivation (finalAttrs: {
   pname = "ghidra-jython";
-  version = "2.7.4";
+  version = "2.7.5";
   src = fetchurl {
     url = "https://repo.maven.apache.org/maven2/org/python/jython-standalone/${finalAttrs.version}/jython-standalone-${finalAttrs.version}.jar";
-    hash = "sha256-H7oXae/8yLGfXhBDa8gnShWM6YhVnyV5J8JMc7sTfzw=";
+    hash = "sha256-gjVSU6fyn11gCAEcl4xM7O0wqvg5Ewq0OJLRvey1iIw=";
   };
   dontUnpack = true;
   nativeBuildInputs = [ python315 ];
