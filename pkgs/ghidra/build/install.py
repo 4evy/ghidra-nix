@@ -104,11 +104,6 @@ def install(configuration):
     server_jar = Path("Ghidra/Features/GhidraServer/lib/GhidraServer.jar")
     (sdk / server_jar).parent.mkdir(parents=True, exist_ok=True)
     (sdk / server_jar).symlink_to(server / server_jar)
-    # GNU cp preserves the SDK's existing source files and symlink merge rules
-    runtime_paths = sorted(
-        path for path in root.iterdir() if not path.name.startswith(".")
-    )
-    subprocess.run(["cp", "-rs", "--no-clobber", *runtime_paths, sdk], check=True)
 
     images = Path("Ghidra/Framework/Gui/src/main/resources/images")
     icons = {"32x32@2": images / "GhidraIcon64.png"}

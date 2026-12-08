@@ -3,8 +3,11 @@
 
 import com.google.gson.JsonParser;
 
+import ghidra.app.plugin.core.analysis.DWARFAnalyzer;
 import ghidra.app.script.GhidraScript;
+import ghidra.app.util.importer.MessageLog;
 import ghidra.program.model.data.*;
+import ghidra.program.model.listing.Program;
 import ghidra.util.PlatformArchiveBuild;
 
 import java.nio.file.Files;
@@ -15,10 +18,38 @@ public class BuildFrameworkArchive extends GhidraScript {
     @Override
     public void run() throws Exception {
         String[] args = getScriptArgs();
-        Path output = Path.of(args[1]);
-        CategoryPath category = new CategoryPath(args.length > 2 ? args[2] : "/CGSInternal");
-        try (var metadata = PlatformArchiveBuild.open("export");
-                var reader = Files.newBufferedReader(Path.of(args[0]));
+        String carrier = Path.of(currentProgram.getExecutablePath()).getFileName().toString();
+        try (var manifest = Files.newBufferedReader(Path.of(args[0]))) {
+            var job = JsonParser.parseReader(manifest).getAsJsonObject().getAsJsonObject(carrier);
+            String name = job.get("name").getAsString();
+            importDwarf(name);
+            export(
+                    name,
+                    Path.of(args[1], name + ".gdt"),
+                    Path.of(job.get("functions").getAsString()),
+                    new CategoryPath(job.get("category").getAsString()),
+                    job.has("types") ? Path.of(job.get("types").getAsString()) : null);
+        }
+    }
+
+    private void importDwarf(String name) throws Exception {
+        try (var metadata = PlatformArchiveBuild.open(name + ":dwarf")) {
+            var analyzer = new DWARFAnalyzer();
+            var options = currentProgram.getOptions(Program.ANALYSIS_PROPERTIES);
+            analyzer.registerOptions(options, currentProgram);
+            analyzer.optionsChanged(options, currentProgram);
+            var log = new MessageLog();
+            if (!analyzer.added(currentProgram, currentProgram.getMemory(), monitor, log)) {
+                throw new IllegalStateException("DWARF import failed: " + log);
+            }
+        }
+    }
+
+    private void export(
+            String archiveName, Path output, Path functions, CategoryPath category, Path types)
+            throws Exception {
+        try (var metadata = PlatformArchiveBuild.open(archiveName + ":export");
+                var reader = Files.newBufferedReader(functions);
                 var archive =
                         FileDataTypeManager.createFileArchive(
                                 output.toFile(),
@@ -46,8 +77,8 @@ public class BuildFrameworkArchive extends GhidraScript {
                     var function = new FunctionDefinitionDataType(category, name, prototype);
                     declarations.add(function);
                 }
-                if (args.length > 3) {
-                    try (var typesReader = Files.newBufferedReader(Path.of(args[3]))) {
+                if (types != null) {
+                    try (var typesReader = Files.newBufferedReader(types)) {
                         for (var entry : JsonParser.parseReader(typesReader).getAsJsonArray()) {
                             monitor.checkCancelled();
                             String name = entry.getAsString();

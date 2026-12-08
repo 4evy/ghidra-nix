@@ -95,9 +95,9 @@ in
       mainProgram = "sleigh";
     };
   };
-  ghidra-doc = ghidra.doc;
+  ghidra-doc = ghidra.core.doc;
   ghidra-sdk = ghidra.sdk;
-  ghidra-bundled-extensions = ghidra.extensions;
+  ghidra-bundled-extensions = ghidra.core.extensions;
   ghidra-pyghidra = callPackage ./python/pyghidra.nix {
     inherit ghidra;
     inherit (ghidra.pythonPackages) pyghidra ghidratrace;
