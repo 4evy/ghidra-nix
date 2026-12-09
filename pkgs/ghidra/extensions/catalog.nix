@@ -124,6 +124,8 @@ let
           buildCommand = previous.buildCommand + ''
             # These developer tools require Python 3, including child processes
             toolRoot="$out/lib/ghidra/Ghidra/Extensions/SleighDevTools/pcodetest"
+            # The release zip includes the modules but omits their entry point
+            install -m755 ${ghidra.src}/Ghidra/Extensions/SleighDevTools/pcodetest/build "$toolRoot/build"
             substituteInPlace "$toolRoot/build" \
               --replace-fail '#!/usr/bin/python3' '#!${pkgs.python315.interpreter}'
             substituteInPlace "$toolRoot/pcodetest.py" \
