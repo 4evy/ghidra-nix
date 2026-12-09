@@ -1,110 +1,118 @@
 {
   lib,
   stdenv,
-  fetchFromGitHub,
-  z3,
-  fixDarwinDylibNames,
+  fetchurl,
+  unzip,
+  rcodesign,
   jdk21,
   patchelf,
   nix-update-script,
 }:
-let
-  sharedLibrary = stdenv.hostPlatform.extensions.sharedLibrary;
-in
-(z3.override {
-  javaBindings = true;
-  pythonBindings = false;
-  ocamlBindings = false;
-  jdk = jdk21;
-}).overrideAttrs
-  (
-    finalAttrs: previousAttrs: {
-      version = "5.5.0";
-
-      src = fetchFromGitHub {
-        owner = "Z3Prover";
-        repo = "z3";
-        rev = "z3-${finalAttrs.version}";
-        hash = "sha256-lsnYwFLk2yDBCRCSi2YcfSO9STM3FKK8QYBbZdHi/sE=";
+stdenv.mkDerivation (
+  finalAttrs:
+  let
+    sharedLibrary = stdenv.hostPlatform.extensions.sharedLibrary;
+    libz3 = "libz3${sharedLibrary}";
+    libz3java = "libz3java${sharedLibrary}";
+    release = "z3-${finalAttrs.version}";
+    fetchAsset =
+      platform: hash:
+      fetchurl {
+        url = "https://github.com/Z3Prover/z3/releases/download/${release}/${release}-${platform}.zip";
+        inherit hash;
       };
+    assets = {
+      linuxX64 = fetchAsset "x64-glibc-2.43" "sha256-+tE5poG4y/W7OibpECOCNbSnpuTf9ZLnbcFTIfEodA4=";
+      linuxArm64 = fetchAsset "arm64-glibc-2.38" "sha256-6myrgWDVSdflWPgvOrBGXOKrtdOstTsrhGxEwC8blGE=";
+      darwinArm64 = fetchAsset "arm64-osx-13.3" "sha256-7gr8ijFmU887gaautxXWn+kQt2FGXS6fDY1C3i5rxEs=";
+    };
+    hostAsset =
+      {
+        x86_64-linux = "linuxX64";
+        aarch64-linux = "linuxArm64";
+        aarch64-darwin = "darwinArm64";
+      }
+      .${stdenv.hostPlatform.system};
+    runtimePath = lib.makeLibraryPath [
+      stdenv.cc.cc
+      stdenv.cc.libc
+    ];
+  in
+  {
+    pname = "z3";
+    version = "5.5.0";
+    src = assets.${hostAsset};
 
-      strictDeps = true;
-      doCheck = false;
-      doInstallCheck = false;
+    strictDeps = true;
+    dontUnpack = true;
+    dontConfigure = true;
+    dontBuild = true;
+    nativeBuildInputs = [ unzip ] ++ lib.optionals stdenv.hostPlatform.isLinux [ patchelf ];
 
-      # Keep the single-output layout consumed by the extension staging
-      outputs = [ "out" ];
-      nativeBuildInputs =
-        (
-          if stdenv.hostPlatform.isDarwin then
-            lib.lists.remove fixDarwinDylibNames previousAttrs.nativeBuildInputs
-          else
-            previousAttrs.nativeBuildInputs
-        )
-        ++ lib.lists.optionals stdenv.hostPlatform.isLinux [ patchelf ];
+    installPhase = ''
+      runHook preInstall
+      mkdir -p "$out/lib" "$out/share/java" "$out/share/licenses/z3"
+      unzip -p "$src" '*/bin/${libz3}' > "$out/lib/${libz3}"
+      unzip -p "$src" '*/bin/${libz3java}' > "$out/lib/${libz3java}"
+      chmod +x "$out/lib/"*
+      unzip -p "$src" '*/java/com.microsoft.z3.jar' > "$out/share/java/com.microsoft.z3.jar"
+      unzip -p "$src" '*/LICENSE.txt' > "$out/share/licenses/z3/LICENSE.txt"
+      runHook postInstall
+    '';
 
-      JAVA_HOME = jdk21.home;
+    # Extension ZIPs copy both libraries, so the JNI library must resolve its sibling
+    postFixup =
+      if stdenv.hostPlatform.isLinux then
+        ''
+          patchelf --set-rpath '${runtimePath}' "$out/lib/${libz3}"
+          patchelf --set-rpath '$ORIGIN:${runtimePath}' "$out/lib/${libz3java}"
+        ''
+      else
+        ''
+          # Upstream already sets the JNI library's @loader_path RPATH
+          for library in "$out/lib/"*.dylib; do
+            ${lib.getExe rcodesign} sign --config-file /dev/null "$library"
+          done
+        '';
 
-      postPatch = previousAttrs.postPatch + ''
-        # Ghidra copies two unversioned libraries, without SONAME symlink aliases
-        substituteInPlace src/CMakeLists.txt \
-          --replace-fail 'VERSION ''${Z3_VERSION}' 'OUTPUT_NAME z3' \
-          --replace-fail 'SOVERSION ''${Z3_VERSION_MAJOR}.''${Z3_VERSION_MINOR}' ""
-      '';
-
-      cmakeFlags =
-        lib.lists.filter (flag: !lib.strings.hasPrefix "-DZ3_JAVA_" flag) previousAttrs.cmakeFlags
-        ++ [
-          (lib.strings.cmakeBool "Z3_BUILD_DOTNET_BINDINGS" false)
-          (lib.strings.cmakeBool "Z3_BUILD_EXECUTABLE" false)
-          (lib.strings.cmakeBool "Z3_BUILD_DOCUMENTATION" false)
-          (lib.strings.cmakeBool "Z3_INCLUDE_GIT_HASH" false)
-          (lib.strings.cmakeBool "Z3_INCLUDE_GIT_DESCRIBE" false)
-          (lib.strings.cmakeBool "CMAKE_INSTALL_RPATH_USE_LINK_PATH" true)
-          (lib.strings.cmakeFeature "Z3_JAVA_JNI_LIB_INSTALLDIR" "lib")
-          (lib.strings.cmakeFeature "Z3_JAVA_JAR_INSTALLDIR" "share/java")
+    passthru = assets // {
+      updateScript = nix-update-script {
+        attrPath = "ghidra-z3";
+        extraArgs = [
+          "--flake"
+          "--url=https://github.com/Z3Prover/z3"
+          "--version-regex=z3-(.*)"
+          "--override-filename=pkgs/ghidra/dependencies/z3.nix"
         ]
-        ++ lib.lists.optionals stdenv.hostPlatform.isDarwin [
-          # JNI must resolve its sibling after both libraries enter an extension ZIP
-          (lib.strings.cmakeFeature "CMAKE_INSTALL_NAME_DIR" "@loader_path")
-        ];
-
-      # Keep compiler runtime paths, but resolve libz3 beside the copied JNI library
-      # Run after the standard ELF RPATH shrinking hook
-      postFixup = lib.strings.optionalString stdenv.hostPlatform.isLinux ''
-        for library in "$out/lib/libz3.so" "$out/lib/libz3java.so"; do
-          existingRpath=$(patchelf --print-rpath "$library")
-          patchelf --set-rpath '$ORIGIN'"''${existingRpath:+:$existingRpath}" "$library"
-        done
-      '';
-
-      passthru = previousAttrs.passthru // {
-        updateScript = nix-update-script {
-          attrPath = "ghidra-z3";
-          extraArgs = [
-            "--flake"
-            "--version-regex=z3-(.*)"
-            "--override-filename=pkgs/ghidra/dependencies/z3.nix"
-          ];
-        };
-        jar = "share/java/com.microsoft.z3.jar";
-        nativeDirectory = "lib";
-        nativeLibraries = [
-          "lib/libz3${sharedLibrary}"
-          "lib/libz3java${sharedLibrary}"
-        ];
-        deps = {
-          jdk = jdk21;
-        };
+        ++ map (asset: "--custom-dep=${asset}") (lib.remove hostAsset (builtins.attrNames assets));
       };
+      jar = "share/java/com.microsoft.z3.jar";
+      nativeDirectory = "lib";
+      nativeLibraries = [
+        "lib/${libz3}"
+        "lib/${libz3java}"
+      ];
+      deps.jdk = jdk21;
+    };
 
-      meta = removeAttrs previousAttrs.meta [ "mainProgram" ] // {
-        description = "Z3 theorem prover library and matching Java JNI bindings";
-        platforms = [
-          "x86_64-linux"
-          "aarch64-linux"
-          "aarch64-darwin"
-        ];
-      };
-    }
-  )
+    meta = {
+      description = "Z3 theorem prover library and matching Java JNI bindings";
+      homepage = "https://github.com/Z3Prover/z3";
+      changelog = "https://github.com/Z3Prover/z3/releases/tag/${release}";
+      maintainers = with lib.maintainers; [
+        thoughtpolice
+        numinit
+      ];
+      license = lib.licenses.mit;
+      sourceProvenance = with lib.sourceTypes; [
+        binaryBytecode
+        binaryNativeCode
+      ];
+      platforms = [
+        "x86_64-linux"
+        "aarch64-linux"
+        "aarch64-darwin"
+      ];
+    };
+  }
+)

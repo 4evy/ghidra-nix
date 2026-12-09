@@ -8,12 +8,11 @@ let
   ghidraFlatlaf = callPackage ./dependencies/flatlaf.nix { };
   ghidraJython = callPackage ./dependencies/jython/package.nix { };
   jpype1 = callPackage ./python/jpype.nix { };
-  pythonWheels = callPackage ./python/wheels.nix { inherit ghidraSource jpype1; };
+  wheelFiles = callPackage ./python/wheels.nix { inherit ghidraSource; };
   pythonPackages = callPackage ./python/packages.nix {
-    inherit ghidraSource jpype1;
+    inherit ghidraSource jpype1 wheelFiles;
   };
   ghidra = callPackage ./package.nix {
-    inherit (pkgs) stdenv;
     inherit
       ghidraSource
       ghidraNative
@@ -22,7 +21,7 @@ let
       ghidraJna
       ghidraFlatlaf
       ghidraJython
-      pythonWheels
+      jpype1
       pythonPackages
       extensionCatalog
       ;
@@ -53,6 +52,7 @@ let
 in
 {
   inherit ghidra;
+  ghidra-minimal = ghidra.override { withPlatformKnowledge = false; };
   sevenzipjbinding = callPackage ./dependencies/sevenzipjbinding.nix { };
   ghidra-allegrex = allegrex;
   ghidra-gamecube-loader = gamecube;

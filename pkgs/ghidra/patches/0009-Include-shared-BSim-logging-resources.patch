@@ -1,18 +1,3 @@
-diff --git a/Ghidra/Features/BSim/build.gradle b/Ghidra/Features/BSim/build.gradle
---- a/Ghidra/Features/BSim/build.gradle
-+++ b/Ghidra/Features/BSim/build.gradle
-@@ -26,3 +26,10 @@
- import java.nio.file.Files
-+
-+// Xerces resolves relative XIncludes within the configuration's own JAR
-+tasks.named("processResources") {
-+	from(project(":Generic").file("src/main/resources")) {
-+		include "log4j-appender-*.xml"
-+	}
-+}
- 
- // NOTE: fetchDependencies.gradle must be updated if postgresql version changes
-
 diff --git a/Ghidra/Features/BSim/src/main/resources/bsim.log4j.xml b/Ghidra/Features/BSim/src/main/resources/bsim.log4j.xml
 --- a/Ghidra/Features/BSim/src/main/resources/bsim.log4j.xml
 +++ b/Ghidra/Features/BSim/src/main/resources/bsim.log4j.xml

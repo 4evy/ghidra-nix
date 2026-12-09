@@ -42,7 +42,7 @@
       };
     };
 
-  description = "Source-built Ghidra and its independently usable components";
+  description = "Ghidra release binaries and independently usable components packaged with Nix";
 
   inputs = {
     nixpkgs.url = "https://channels.nixos.org/nixos-unstable/nixexprs.tar.zst";

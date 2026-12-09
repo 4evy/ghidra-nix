@@ -2,12 +2,13 @@
   lib,
   stdenv,
   buildJniJar,
-  fetchFromGitHub,
+  fetchurl,
   jdk25,
   rcodesign,
   libX11,
   gtk3,
-  pkg-config,
+  patchelf,
+  unzip,
   nix-update-script,
 }:
 let
@@ -21,6 +22,13 @@ let
     else
       "linux-${if stdenv.hostPlatform.isAarch64 then "arm64" else "x86_64"}";
   nativeName = "libflatlaf-${nativePlatform}${stdenv.hostPlatform.extensions.sharedLibrary}";
+  runtimePath = "${jdk25.home}/lib:${
+    lib.makeLibraryPath [
+      gtk3
+      stdenv.cc.cc
+      stdenv.cc.libc
+    ]
+  }";
 in
 buildJar (finalAttrs: {
   pname = "ghidra-flatlaf";
@@ -29,60 +37,39 @@ buildJar (finalAttrs: {
   jarName = "flatlaf.jar";
   resourceDirectory = "com/formdev/flatlaf/natives";
   jarManifest = "MANIFEST.MF";
-  src = fetchFromGitHub {
-    owner = "JFormDesigner";
-    repo = "FlatLaf";
-    rev = finalAttrs.version;
-    hash = "sha256-JdkJjCO0bKBfib5nDs44rxq2ZdAOI9n7rYLZ6/R1tnk=";
+  src = fetchurl {
+    url = "https://repo.maven.apache.org/maven2/com/formdev/flatlaf/${finalAttrs.version}/flatlaf-${finalAttrs.version}.jar";
+    hash = "sha256-jYSJ3ua5USpmm+dnD9LQEPan3PsjtiIynOPGH4Up52s=";
   };
-  nativeBuildInputs = lib.lists.optionals stdenv.hostPlatform.isLinux [ pkg-config ];
-  buildInputs = lib.lists.optionals stdenv.hostPlatform.isLinux [
-    libX11
-    gtk3
-  ];
+  nativeBuildInputs = [ unzip ] ++ lib.optionals stdenv.hostPlatform.isLinux [ patchelf ];
   strictDeps = true;
+  dontUnpack = true;
   dontConfigure = true;
-  doCheck = false;
-  doInstallCheck = false;
-
-  postPatch = ''
-    rm -r flatlaf-core/src/main/resources/com/formdev/flatlaf/natives
-  '';
   buildPhase = ''
     runHook preBuild
-    mkdir -p classes headers
-    find flatlaf-core/src/main/java -name '*.java' -print | LC_ALL=C sort > sources
-    javac --release 8 -encoding UTF-8 -h headers -d classes @sources
-    cp -r flatlaf-core/src/main/resources/. classes/
-    mkdir -p classes/META-INF/versions/9
-    find flatlaf-core/src/main/java9 -name '*.java' -print | LC_ALL=C sort > java9-sources
-    javac --release 9 -encoding UTF-8 -cp classes -d classes/META-INF/versions/9 @java9-sources
-    $CXX -O2 -fPIC -shared \
-      -I${jdk25.home}/include -I${jdk25.home}/include/${stdenv.hostPlatform.parsed.kernel.name} \
-      -Iheaders \
-      ${
-        if stdenv.hostPlatform.isDarwin then
-          ''
-            -Iflatlaf-natives/flatlaf-natives-macos/src/main/headers \
-            flatlaf-natives/flatlaf-natives-macos/src/main/objcpp/*.mm \
-            -lobjc -framework Cocoa \
-          ''
-        else
-          ''
-            -Iflatlaf-natives/flatlaf-natives-linux/src/main/headers \
-            $(pkg-config --cflags gtk+-3.0) \
-            flatlaf-natives/flatlaf-natives-linux/src/main/cpp/*.cpp \
-            -L${jdk25.home}/lib -ljawt -lX11 $(pkg-config --libs gtk+-3.0) \
-          ''
-      } \
-      -o ${nativeName}
-    printf 'Manifest-Version: 1.0\nMulti-Release: true\nImplementation-Version: ${finalAttrs.version}\n\n' > MANIFEST.MF
+    unzip -p "$src" '${finalAttrs.resourceDirectory}/${nativeName}' > "${nativeName}"
+    unzip -q "$src" -d classes -x META-INF/MANIFEST.MF '${finalAttrs.resourceDirectory}/*'
+    unzip -p "$src" META-INF/MANIFEST.MF > MANIFEST.MF
+    ${
+      if stdenv.hostPlatform.isLinux then
+        ''
+          patchelf --set-rpath '${runtimePath}' "${nativeName}"
+        ''
+      else
+        ''
+          ${stdenv.cc.targetPrefix}install_name_tool -id "@loader_path/${nativeName}" "${nativeName}"
+        ''
+    }
     runHook postBuild
   '';
   passthru = {
     updateScript = nix-update-script {
       attrPath = "ghidra-flatlaf";
-      extraArgs = [ "--flake" ];
+      extraArgs = [
+        "--flake"
+        "--url=https://github.com/JFormDesigner/FlatLaf"
+        "--override-filename=pkgs/ghidra/dependencies/flatlaf.nix"
+      ];
     };
     jar = "share/java/${finalAttrs.jarName}";
     nativeDirectory = "lib";
@@ -97,9 +84,13 @@ buildJar (finalAttrs: {
     };
   };
   meta = {
-    description = "Source-built FlatLaf and host-native window integration for Ghidra";
+    description = "FlatLaf and host-native window integration for Ghidra";
     homepage = "https://github.com/JFormDesigner/FlatLaf";
     license = lib.licenses.asl20;
+    sourceProvenance = with lib.sourceTypes; [
+      binaryBytecode
+      binaryNativeCode
+    ];
     platforms = [
       "x86_64-linux"
       "aarch64-linux"

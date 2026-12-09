@@ -1,20 +1,22 @@
 {
   lib,
   stdenv,
+  stdenvNoCC,
   buildJniJar,
-  fetchFromGitHub,
-  jdk21,
+  fetchurl,
+  jdk25,
   rcodesign,
   libffi,
   libX11,
-  pkg-config,
+  patchelf,
+  unzip,
   nix-update-script,
-  xmlstarlet,
 }:
 let
   buildJar = buildJniJar {
-    inherit stdenv rcodesign;
-    jdk = jdk21;
+    inherit rcodesign;
+    stdenv = stdenvNoCC;
+    jdk = jdk25;
   };
   resourcePlatform =
     {
@@ -31,59 +33,44 @@ buildJar (finalAttrs: {
   nativeLibrary = nativeName;
   jarName = "jna.jar";
   resourceDirectory = "com/sun/jna/${resourcePlatform}";
-  src = fetchFromGitHub {
-    owner = "java-native-access";
-    repo = "jna";
-    rev = finalAttrs.version;
-    hash = "sha256-+q/IM4m+sA4DP8gazIjvpm8nEWCMVnl7GZvmQcG7pog=";
+  jarManifest = "MANIFEST.MF";
+  src = fetchurl {
+    url = "https://repo.maven.apache.org/maven2/net/java/dev/jna/jna/${finalAttrs.version}/jna-${finalAttrs.version}.jar";
+    hash = "sha256-T7FB3Y72sFhf/O6kvElgL7xjEvqXfixIh5TqPmqv7K4=";
   };
-  nativeBuildInputs = [
-    pkg-config
-    xmlstarlet
-  ];
-  buildInputs = [ libffi ] ++ lib.lists.optionals stdenv.hostPlatform.isLinux [ libX11 ];
+  nativeBuildInputs = [ unzip ] ++ lib.optionals stdenv.hostPlatform.isLinux [ patchelf ];
   strictDeps = true;
+  dontUnpack = true;
   dontConfigure = true;
-  doCheck = false;
-  doInstallCheck = false;
 
-  postPatch = ''
-    # Keep Java and JNI metadata paired with the selected upstream release
-    nativeVersion=$(xmlstarlet sel -t \
-      -v '/project/property[@name="jni.major"]/@value' -o . \
-      -v '/project/property[@name="jni.minor"]/@value' -o . \
-      -v '/project/property[@name="jni.revision"]/@value' common.xml)
-    nativeChecksum=$(xmlstarlet sel -t \
-      -v '/project/property[@name="jni.md5"]/@value' common.xml)
-    rm -r dist lib/native
-    substituteInPlace src/com/sun/jna/Version.java \
-      --replace-fail 'VERSION = "TEMPLATE"' 'VERSION = "${finalAttrs.version}"' \
-      --replace-fail 'VERSION_NATIVE = "TEMPLATE"' "VERSION_NATIVE = \"$nativeVersion\""
-  '';
   buildPhase = ''
     runHook preBuild
-    mkdir -p classes platform-classes headers
-    find src -name '*.java' -print | LC_ALL=C sort > sources
-    javac --release 8 -encoding UTF-8 -h headers -d classes @sources
-    find contrib/platform/src -name '*.java' -print | LC_ALL=C sort > platform-sources
-    javac --release 8 -encoding UTF-8 -cp classes -d platform-classes @platform-sources
-    $CC -O2 -fPIC -shared \
-      -I${jdk21.home}/include -I${jdk21.home}/include/${stdenv.hostPlatform.parsed.kernel.name} \
-      -Iheaders $(pkg-config --cflags libffi) \
-      -DHAVE_PROTECTION -DFFI_MMAP_EXEC_WRIT -DUSE_DEFAULT_LIBNAME_ENCODING \
-      -DJNA_JNI_VERSION="\"$nativeVersion\"" -DCHECKSUM="\"$nativeChecksum\"" \
-      native/dispatch.c native/callback.c $(pkg-config --libs libffi) \
-      ${lib.strings.optionalString stdenv.hostPlatform.isDarwin "-DNO_JAWT -DTARGET_RT_MAC_CFM=0 -framework Foundation"} \
-      -o ${nativeName}
+    unzip -p "$src" '${finalAttrs.resourceDirectory}/${nativeName}' > "${nativeName}"
+    # Keep upstream classes, but not the native payloads or their OSGi manifest entry
+    unzip -q "$src" -d classes -x META-INF/MANIFEST.MF 'com/sun/jna/*/libjnidispatch.*' 'com/sun/jna/*/jnidispatch.dll'
+    unzip -p "$src" META-INF/MANIFEST.MF |
+      awk '/^Bundle-NativeCode:/ { skip = 1; next } !/^ / { skip = 0 } !skip' > MANIFEST.MF
+    ${lib.optionalString stdenv.hostPlatform.isLinux ''
+      patchelf --set-rpath '${lib.makeLibraryPath [ stdenv.cc.libc ]}' "${nativeName}"
+    ''}
     runHook postBuild
   '';
   postFixup = ''
-    jar --create --date=1980-01-01T00:00:02Z --file "$out/share/java/jna-platform.jar" -C platform-classes .
+    install -m444 "${finalAttrs.passthru.platformSrc}" "$out/${finalAttrs.passthru.platformJar}"
   '';
   passthru = {
+    platformSrc = fetchurl {
+      url = "https://repo.maven.apache.org/maven2/net/java/dev/jna/jna-platform/${finalAttrs.version}/jna-platform-${finalAttrs.version}.jar";
+      hash = "sha256-Ozhk9bRJ6cPCSxaGFSS2IrCGVj9E4M2DhMjvxaYFL4I=";
+    };
     updateScript = nix-update-script {
       attrPath = "ghidra-jna";
-      extraArgs = [ "--flake" ];
+      extraArgs = [
+        "--flake"
+        "--url=https://github.com/java-native-access/jna"
+        "--custom-dep=platformSrc"
+        "--override-filename=pkgs/ghidra/dependencies/jna.nix"
+      ];
     };
     jar = "share/java/${finalAttrs.jarName}";
     platformJar = "share/java/jna-platform.jar";
@@ -91,7 +78,7 @@ buildJar (finalAttrs: {
     nativeLibraries = [ "lib/${nativeName}" ];
     inherit resourcePlatform;
     deps = {
-      jdk = jdk21;
+      jdk = jdk25;
       ffi = libffi;
     }
     // lib.attrsets.optionalAttrs stdenv.hostPlatform.isLinux {
@@ -99,11 +86,15 @@ buildJar (finalAttrs: {
     };
   };
   meta = {
-    description = "Source-built JNA API and host-native dispatch library for Ghidra";
+    description = "JNA API and host-native dispatch library for Ghidra";
     homepage = "https://github.com/java-native-access/jna";
     license = with lib.licenses; [
       lgpl21
       asl20
+    ];
+    sourceProvenance = with lib.sourceTypes; [
+      binaryBytecode
+      binaryNativeCode
     ];
     platforms = [
       "x86_64-linux"

@@ -1,6 +1,6 @@
-diff --git a/Ghidra/RuntimeScripts/support/pyghidraRun b/Ghidra/RuntimeScripts/support/pyghidraRun
---- a/Ghidra/RuntimeScripts/support/pyghidraRun
-+++ b/Ghidra/RuntimeScripts/support/pyghidraRun
+diff --git a/support/pyghidraRun b/support/pyghidraRun
+--- a/support/pyghidraRun
++++ b/support/pyghidraRun
 @@ -17,14 +17,15 @@
  VMARG_LIST="${VMARG_LIST} ${GHIDRA_JAVA_OPTIONS} ${PYGHIDRA_JAVA_OPTIONS}"
  

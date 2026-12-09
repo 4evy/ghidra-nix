@@ -27,23 +27,25 @@ let
     pkgs.runCommand "ghidra-extension-${lib.strings.toLower name}-${ghidra.version}"
       {
         nativeBuildInputs = [ pkgs.unzip ];
-        inherit (ghidra) version src;
+        inherit (ghidra) version;
         passthru = {
           inherit ghidra;
-          inherit (ghidra) updateScript;
+          inherit (ghidra) src updateScript;
         };
         meta = {
           inherit (ghidra.meta) homepage license platforms;
           inherit description;
+          sourceProvenance = with lib.sourceTypes; [
+            binaryBytecode
+            binaryNativeCode
+          ];
         };
       }
       ''
         root="$out/lib/ghidra/Ghidra/Extensions"
-        mkdir -p "$root" "$out/nix-support"
+        mkdir -p "$root"
         unzip -q ${lib.strings.escapeShellArg (ghidra.extensionArchive name)} -d "$root"
         touch "$root/${name}/.dbDirLock"
-        # Compressed JNI libraries still need their Nix runtime closures
-        cp ${ghidra.extensions}/nix-support/native-inputs "$out/nix-support/native-inputs"
       '';
   kaiju = upstream.kaiju.overrideAttrs (previous: {
     # Use the same Z3 ABI as SymbolicSummaryZ3, and the real host architecture
@@ -82,7 +84,7 @@ let
         --replace-fail 'monitor.checkCanceled()' 'monitor.checkCancelled()'
     '';
   });
-  # These are source-built against this Ghidra, not upstream release ZIPs
+  # Use a release ZIP only when it matches the selected Ghidra API
   external = {
     inherit (upstream)
       findcrypt
@@ -103,7 +105,14 @@ let
   };
   bundledExtensions = {
     bsim-elastic = bundled "BSimElasticPlugin" "Elasticsearch-backed BSim database support";
-    jython = bundled "Jython" "Jython 2.x GhidraScript engine and interpreter";
+    jython =
+      (bundled "Jython" "Jython 2.x GhidraScript engine and interpreter").overrideAttrs
+        (previous: {
+          buildCommand = previous.buildCommand + ''
+            ln -sfn ${ghidra.dependencies.jython}/${ghidra.dependencies.jython.jar} \
+              "$root/Jython/lib/jython-standalone-2.7.4.jar"
+          '';
+        });
     lisa = bundled "Lisa" "LiSA abstract interpretation engine";
     machinelearning = bundled "MachineLearning" "Machine-learning function discovery";
     sample = bundled "sample" "Ghidra extension development examples";
@@ -121,20 +130,26 @@ let
               --replace-fail "['python3', tpp_py" "['${pkgs.python315.interpreter}', tpp_py"
           '';
         });
-    symbolic-summary-z3 = bundled "SymbolicSummaryZ3" "Z3-backed symbolic summaries";
+    symbolic-summary-z3 = (bundled "SymbolicSummaryZ3" "Z3-backed symbolic summaries").overrideAttrs (
+      previous:
+      let
+        z3 = ghidra.dependencies.z3;
+      in
+      {
+        buildCommand = previous.buildCommand + ''
+          module="$root/SymbolicSummaryZ3"
+          ln -sfn ${z3}/${z3.jar} "$module/lib/com.microsoft.z3.jar"
+          rm -r "$module/os"
+          mkdir -p "$module/os/${ghidra.platform}"
+          ln -s ${lib.escapeShellArgs (map (file: "${z3}/${file}") z3.nativeLibraries)} \
+            "$module/os/${ghidra.platform}/"
+        '';
+      }
+    );
   };
-  # The GNU ZIP contains sources, unlike the already-built Java extensions
+  # Ghidra ships the bridge source but not a built GNU disassembler
   nativeExtensions = lib.attrsets.optionalAttrs pkgs.stdenv.hostPlatform.isLinux {
-    gnudisassembler = upstream.gnudisassembler.overrideAttrs (previous: {
-      src = ghidra.extensionArchive "GnuDisassembler";
-      passthru = (previous.passthru or { }) // {
-        inherit ghidra;
-        inherit (ghidra) updateScript;
-      };
-      postInstall = (previous.postInstall or "") + ''
-        touch "$out/lib/ghidra/Ghidra/Extensions/GnuDisassembler/.dbDirLock"
-      '';
-    });
+    gnudisassembler = pkgs.callPackage ./gnudisassembler.nix { inherit ghidra; };
   };
   # wasm 2.4.0 is marked broken in pinned Nixpkgs for Ghidra >=12.1.4
   # bundle_examples has no extension.properties or Module.manifest

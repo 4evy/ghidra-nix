@@ -1,9 +1,0 @@
-{
-  "jpype1": "Apache License 2.0",
-  "packaging": "Apache License 2.0",
-  "protobuf": "BSD-3-GOOGLE",
-  "psutil": "BSD-3-PSUTIL",
-  "setuptools": "MIT",
-  "typing_extensions": "Python Software Foundation License",
-  "wheel": "MIT"
-}

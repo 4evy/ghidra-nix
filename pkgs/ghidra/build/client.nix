@@ -8,6 +8,9 @@
   core,
   knowledge,
   extensionCatalog,
+  ghidraZ3,
+  ghidraJython,
+  withPlatformKnowledge,
 }:
 let
   launchers = callPackage ./launchers.nix {
@@ -19,7 +22,6 @@ stdenvNoCC.mkDerivation (finalAttrs: {
   pname = "ghidra";
   inherit (core)
     version
-    src
     outputs
     meta
     ;
@@ -36,7 +38,9 @@ stdenvNoCC.mkDerivation (finalAttrs: {
     root="$out/lib/ghidra"
     mkdir -p "$out" "$sdk"
     cp -rs --no-preserve=mode ${core}/. "$out/"
-    cp -rs --no-preserve=mode ${knowledge} "$root/Ghidra/Features/PlatformKnowledge"
+    ${lib.optionalString withPlatformKnowledge ''
+      cp -rs --no-preserve=mode ${knowledge} "$root/Ghidra/Features/PlatformKnowledge"
+    ''}
     # Launch scripts resolve argv[0]; Java and PyGhidra canonicalize Utility.jar
     # to locate the primary installation. Keep these files in the composed tree
     for path in ${lib.escapeShellArgs (builtins.attrValues launchers.executables)} \
@@ -54,7 +58,11 @@ stdenvNoCC.mkDerivation (finalAttrs: {
   '';
   passthru = removeAttrs core.passthru [ "clientDesktopItems" ] // {
     inherit core;
-    inherit (core) mitmCache;
+    inherit (core.ghidraSource) src;
+    dependencies = core.dependencies // {
+      z3 = ghidraZ3;
+      jython = ghidraJython;
+    };
     inherit (launchers) executables;
     platformHeaders = knowledge.headers;
     platformKnowledge = knowledge;
