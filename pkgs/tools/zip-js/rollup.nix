@@ -8,8 +8,10 @@
   callPackage,
 }:
 let
-  buildAddon = buildRustNodeAddon {
-    inherit rustPlatform stdenv;
+  buildAddon = callPackage ../rollup/prebuilt.nix { } {
+    npmScope = "@rollup";
+    npmPackage = "rollup";
+    buildFromSource = buildRustNodeAddon { inherit rustPlatform stdenv; };
   };
 in
 buildAddon (finalAttrs: {
@@ -31,12 +33,18 @@ buildAddon (finalAttrs: {
     install -Dm644 ../LICENSE.md "$out/share/licenses/rollup/LICENSE.md"
   '';
   passthru = {
+    npmHashes = {
+      linux-x64-gnu = "sha512-W69hukhZ3KKNRCaMIEzKvcFye42hh0FE1+YoYaf5+Ikacuftoco6yO/xouz0hc5d5W/s3yBro5jRiuEE/Q5vUw==";
+      linux-arm64-gnu = "sha512-CcnXHWnXg69g+DX5VWL3FHts3qMRN2uVEHX+BZvGLdd07/gXkn3ePjYtO1LDJvxkGKVHMclKBRa1QUTH+6toYQ==";
+      darwin-arm64 = "sha512-krw5uS2STmvJ02x0uTXHbqQNuz+9eZ1iw+qXk9dmW2gvV4jV7O2hEoOnuhFrpOPiel1mBFtqbxYZZtC46hXLOw==";
+      darwin-x64 = "sha512-wsTxtgApb4PrOsNJIm0FZ1h3WvCC+k9uxLJ4ad75hgoS4NiRes2SoJFlDAyMwiUY8IssDqGcHbXuN0sx1tfF1A==";
+    };
     sourceArchive = finalAttrs.src;
     # Update the parser and npm dependency together from the owning lockfile
     updateScript = callPackage ./update.nix { };
   };
   meta = {
-    description = "Source-built Rollup parser and hash Node-API binding";
+    description = "Rollup parser and hash Node-API binding";
     license = lib.licenses.mit;
     platforms = lib.systems.doubles.unix;
   };

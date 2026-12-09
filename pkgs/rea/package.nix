@@ -114,8 +114,7 @@ buildNpmPackage (finalAttrs: {
         ${lib.meta.getExe nix-update} --version-regex '^rea-agents-(.*)$' "$@" rea
         src=$(${nix}/bin/nix-build . -A rea.src --no-out-link)
         version=$(${lib.meta.getExe jq} -er '.packages["node_modules/rolldown"].version | strings' "$src/package-lock.json")
-        ${lib.meta.getExe nix-update} --version "$version" \
-          --override-filename pkgs/rea/rolldown.nix rea.rolldownBinding
+        ${lib.strings.escapeShellArgs lockedRolldownBinding.updateScript} --version "$version"
       '')
     ];
   };

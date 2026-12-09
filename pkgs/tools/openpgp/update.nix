@@ -4,7 +4,9 @@ callPackage ../update/npm.nix {
   npmName = "openpgp";
   repository = "openpgpjs/openpgpjs";
   filename = "pkgs/tools/openpgp/package.nix";
+  sourceKind = "npmRelease";
   lockedDependencies = {
+    eckey-utils = { };
     rollup = {
       attrPath = "openpgp-source.rollupBinding";
       filename = "pkgs/tools/openpgp/rollup.nix";

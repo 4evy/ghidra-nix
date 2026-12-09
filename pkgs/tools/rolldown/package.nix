@@ -5,11 +5,14 @@
   buildRustNodeAddon,
   fetchurl,
   cmake,
-  nix-update-script,
+  callPackage,
 }:
 let
-  buildAddon = buildRustNodeAddon {
-    inherit rustPlatform stdenv;
+  buildAddon = callPackage ../rollup/prebuilt.nix { } {
+    npmScope = "@rolldown";
+    npmPackage = "binding";
+    npmFileBase = "rolldown-binding";
+    buildFromSource = buildRustNodeAddon { inherit rustPlatform stdenv; };
   };
 in
 buildAddon (finalAttrs: {
@@ -24,6 +27,7 @@ buildAddon (finalAttrs: {
   nativeBuildInputs = [ cmake ];
   dontUseCmakeConfigure = true;
   cargoPackage = "rolldown_binding";
+  nodeAddonName = "rolldown_binding";
   doCheck = false;
   postInstall = ''
     install -Dm644 LICENSE "$out/share/licenses/rolldown/LICENSE"
@@ -31,15 +35,20 @@ buildAddon (finalAttrs: {
       "$out/share/licenses/rolldown/THIRD-PARTY-LICENSE"
   '';
   passthru = {
+    npmHashes = {
+      linux-x64-gnu = "sha512-ORhO42q6+vHmpu9jns2WB3WoBYGLJLJYqtFJLRow0J+WqdGls0W6WTfYIPS6U0/j4JRzkcdH/KEAi1Pa83mcjQ==";
+      linux-arm64-gnu = "sha512-OLLIjbthXdV25tvt0t/Jg1lOQb3BIIBRd3FwBpIR8w5pLJW5RkWwEEU6izcmh8kTBFOz79MKukqNrt5BNuYLCw==";
+      darwin-arm64 = "sha512-vROGxLbehwpEJznzoVmAt6unArrRCBVTXAaBnldxHCASDhenMULoPjqZzkWwnQ3/20C/pERj/adTTr9PQynl6w==";
+      darwin-x64 = "sha512-A12NhHpNYUBQn6zyQ3Di58VvGdcJID2Knd0+fjOiEA9AnOYl/A4D61skc/J/2DNU4XUB6v59ALhuJQwPUFxXXw==";
+    };
     sourceArchive = finalAttrs.src;
-    # nix-update refreshes cargoHash along with the source hash
-    updateScript = nix-update-script {
+    updateScript = callPackage ./update.nix { } {
       attrPath = "rolldown-binding";
-      extraArgs = [ "--flake" ];
+      filename = "pkgs/tools/rolldown/package.nix";
     };
   };
   meta = {
-    description = "Source-built Rolldown Node-API binding";
+    description = "Rolldown Node-API binding";
     homepage = "https://rolldown.rs";
     license = lib.licenses.mit;
     platforms = lib.systems.doubles.unix;

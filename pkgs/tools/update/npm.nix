@@ -4,6 +4,7 @@
   attrPath,
   npmName,
   repository,
+  npmBinding ? null,
   filename,
   lockedDependencies ? { },
   sourceKind ? "npm",
@@ -29,6 +30,7 @@ in
       attrPath
       npmName
       repository
+      npmBinding
       filename
       lockedDependencies
       sourceKind

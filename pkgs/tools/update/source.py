@@ -70,6 +70,22 @@ def pin(filename, version, commit):
     return path, text
 
 
+def pin_npm_archive(text, published):
+    if "npmHash = " not in text:
+        return text
+    return replace_assignment(text, "npmHash", published["dist"]["integrity"])
+
+
+def pin_npm_platforms(text, package, version):
+    platforms = re.findall(r'^\s+([\w-]+) = "sha512-', text, re.MULTILINE)
+    if not platforms:
+        raise ValueError(f"No native package pins for {package}")
+    for platform in platforms:
+        published = metadata(f"{package}-{platform}", version)
+        text = replace_assignment(text, platform, published["dist"]["integrity"])
+    return text
+
+
 def refresh(command, attr, *options):
     subprocess.run([*command[:-1], *options, attr], check=True)
 
@@ -80,15 +96,29 @@ def main():
     parser.add_argument("--version", default="stable")
     options, forwarded = parser.parse_known_args(sys.argv[2:])
     selection = options.version
-    current = Path(config["filename"]).read_text()
+    filename = Path(config["filename"])
+    current = filename.read_text()
+    kind = config["sourceKind"]
     if selection == "skip":
         version = re.search(r'\bversion = "([^"]+)";', current)[1]
-        commit = re.search(r'\brevision = "([0-9a-f]{40})";', current)[1]
+        if kind != "npmTag":
+            commit = re.search(r'\brevision = "([0-9a-f]{40})";', current)[1]
     else:
         published = metadata(config["npmName"], selection)
         version = published["version"]
     repository = config["repository"]
-    kind = config["sourceKind"]
+    if kind == "npmTag":
+        if selection != "skip":
+            text = replace_assignment(current, "version", version)
+            filename.write_text(pin_npm_platforms(text, config["npmBinding"], version))
+        refresh(
+            config["command"],
+            config["attrPath"],
+            "--override-filename",
+            str(filename),
+            *forwarded,
+        )
+        return
     if selection == "skip":
         pass
     elif kind == "lydell":
@@ -110,22 +140,33 @@ def main():
         commit = published["gitHead"]
     revision(commit)
     changes = [pin(config["filename"], version, commit)]
+    if selection != "skip":
+        path, text = changes[0]
+        changes[0] = path, pin_npm_archive(text, published)
     dependencies = config["lockedDependencies"]
     if dependencies:
         lock = raw(repository, commit, "package-lock.json").json()["packages"]
         for name, dependency in dependencies.items():
-            locked_version = lock[f"node_modules/{name}"]["version"]
+            locked = lock[f"node_modules/{name}"]
+            locked_version = locked["version"]
+            if name == "eckey-utils":
+                path, text = changes[0]
+                text = replace_assignment(text, "eckeyVersion", locked_version)
+                changes[0] = (
+                    path,
+                    replace_assignment(text, "eckeyHash", locked["integrity"]),
+                )
+                continue
             path = Path(dependency["filename"])
             if name == "rollup":
+                text = replace_assignment(path.read_text(), "version", locked_version)
                 changes.append(
-                    (
-                        path,
-                        replace_assignment(path.read_text(), "version", locked_version),
-                    )
+                    (path, pin_npm_platforms(text, "@rollup/rollup", locked_version))
                 )
             else:
                 locked = metadata(name, locked_version)
-                changes.append(pin(path, locked_version, locked["gitHead"]))
+                path, text = pin(path, locked_version, locked["gitHead"])
+                changes.append((path, pin_npm_archive(text, locked)))
     if kind == "lydell" and selection != "skip":
         package = raw(repository, commit, "package.json").json()
         requirement = package["dependencies"]["node-addon-api"]
@@ -176,8 +217,10 @@ def main():
         path.write_text(text)
     command = config["command"]
     for dependency in dependencies.values():
-        refresh(command, dependency["attrPath"])
+        if "attrPath" in dependency:
+            refresh(command, dependency["attrPath"])
     extra = {
+        "npmRelease": ["--custom-dep=sourceArchive"],
         "zlib": ["--custom-dep=zlibSource"],
         "lydell": ["--custom-dep=addonApi"],
     }.get(kind, [])

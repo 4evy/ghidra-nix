@@ -2,8 +2,6 @@
   lib,
   stdenvNoCC,
   fetchurl,
-  emscripten,
-  binaryen,
   callPackage,
 }:
 let
@@ -18,36 +16,29 @@ in
 stdenvNoCC.mkDerivation (finalAttrs: {
   pname = "zlib-streams-zip-wasm";
   version = "1.4.0";
-  src = fetchurl {
-    name = "zlib-streams-${finalAttrs.version}.tar.gz";
-    url = "https://codeload.github.com/gildas-lormeau/zlib-streams/tar.gz/${revision}";
-    hash = "sha256-/S4wWGEbM0uHutEt1Zuk2wwnrCeGWQQ1m3XrdZCrOys=";
+  npmArchive = fetchurl {
+    url = "https://registry.npmjs.org/zlib-streams/-/zlib-streams-${finalAttrs.version}.tgz";
+    hash = finalAttrs.npmHash;
   };
-  nativeBuildInputs = [
-    emscripten
-    binaryen
-  ];
+  npmHash = "sha512-sCDPmtkJtmgv4p7ZmZdhpdMlFMi93jHZOwOhykxDdPJfH0wQCZQDcMY3Fbit0eUfQzUWpIdvIiElskdG3Q1hiA==";
+  dontUnpack = true;
   dontConfigure = true;
-  postUnpack = ''
-    tar xf ${zlib} -C "$sourceRoot/src/zlib" --strip-components=1
-  '';
-  buildPhase = ''
-    runHook preBuild
-    export HOME="$TMPDIR"
-    export EM_CACHE="$TMPDIR/emscripten-cache"
-    rm -f dist/*.wasm
-    make dist/zip-module.wasm EMCC=emcc WASM_OPT=${binaryen}/bin/wasm-opt
-    runHook postBuild
-  '';
+  dontBuild = true;
   installPhase = ''
     runHook preInstall
+    tar -xf "$npmArchive" --strip-components=1 package/dist/zip-module.wasm package/LICENSE
     install -Dm644 dist/zip-module.wasm $out/lib/zip-module.wasm
     install -Dm644 LICENSE $out/share/licenses/zlib-streams/LICENSE
     runHook postInstall
   '';
   passthru = {
+    src = fetchurl {
+      name = "zlib-streams-${finalAttrs.version}.tar.gz";
+      url = "https://codeload.github.com/gildas-lormeau/zlib-streams/tar.gz/${revision}";
+      hash = "sha256-/S4wWGEbM0uHutEt1Zuk2wwnrCeGWQQ1m3XrdZCrOys=";
+    };
     sourceRevision = revision;
-    sourceArchive = finalAttrs.src;
+    sourceArchive = finalAttrs.passthru.src;
     zlibSource = zlib;
     inherit zlibRevision;
     wasm = "${finalAttrs.finalPackage}/lib/zip-module.wasm";
@@ -62,11 +53,12 @@ stdenvNoCC.mkDerivation (finalAttrs: {
     };
   };
   meta = {
-    description = "Source-built ZIP.js compression, Deflate64 and AES WASM engine";
+    description = "ZIP.js compression, Deflate64 and AES WASM engine";
     license = [
       lib.licenses.bsd3
       lib.licenses.zlib
     ];
     platforms = lib.systems.doubles.unix;
+    sourceProvenance = [ lib.sourceTypes.binaryBytecode ];
   };
 })
