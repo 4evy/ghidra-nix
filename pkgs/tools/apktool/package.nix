@@ -1,73 +1,43 @@
 {
   lib,
   stdenvNoCC,
-  buildPackages,
-  fetchzip,
+  aapt,
   fetchurl,
-  linkFarm,
   callPackage,
   jdk17,
   makeWrapper,
+  nix-update-script,
+  unzip,
+  zip,
 }:
 let
-  inherit (buildPackages) python315;
-  updaters = callPackage ./update { };
-  aapt2 = callPackage ./aapt/package.nix { };
-  smali =
-    (fetchzip {
-      url = "https://github.com/iBotPeaches/smali/archive/b6365a84f4.tar.gz";
-      hash = "sha256-UvnvCBnCgriNGZpvkvZsvqQohS+TN+gJtvMPGtMBLPU=";
-    }).overrideAttrs
-      (old: {
-        passthru = (old.passthru or { }) // {
-          inherit (updaters) updateScript;
-        };
-      });
-  dependencySpecs = builtins.fromJSON (builtins.readFile ./deps.json);
-  dependencies = lib.attrsets.mapAttrs (
-    _: spec:
-    (fetchurl spec).overrideAttrs (old: {
-      passthru = (old.passthru or { }) // {
-        inherit (updaters) updateScript;
-      };
-    })
-  ) dependencySpecs;
-  dependencyCache =
-    (linkFarm "apktool-maven-support" (
-      lib.attrsets.mapAttrsToList (name: path: {
-        name = "${name}.jar";
-        inherit path;
-      }) dependencies
-    )).overrideAttrs
-      (old: {
-        passthru = (old.passthru or { }) // {
-          inherit (updaters) updateScript;
-        };
-      });
-  runtimeDependencies = lib.attrsets.filterAttrs (
-    name: _:
-    !(builtins.elem name [
-      "antlr-generator"
-      "ST4"
-      "jflex"
-      "java-cup-runtime"
-    ])
-  ) dependencies;
+  aapt2Source = callPackage ./aapt/package.nix { };
+  hostPlatform = stdenvNoCC.hostPlatform;
+  aapt2 =
+    if lib.meta.availableOn hostPlatform aapt then
+      aapt
+    else if hostPlatform.system == "aarch64-linux" then
+      callPackage ./aapt/linux-arm64.nix { }
+    else
+      aapt2Source;
 in
 stdenvNoCC.mkDerivation (finalAttrs: {
   pname = "apktool";
   version = "3.0.3";
 
-  src =
-    (fetchzip {
-      url = "https://github.com/iBotPeaches/Apktool/archive/refs/tags/v${finalAttrs.version}.tar.gz";
-      hash = "sha256-orh+33/AL01eoctk7aO+jh0ypST5TcnJ+9wBBsDWzns=";
-    }).overrideAttrs
-      (old: {
-        passthru = (old.passthru or { }) // {
-          inherit (updaters) updateScript;
-        };
-      });
+  src = fetchurl {
+    url = "https://github.com/iBotPeaches/Apktool/releases/download/v${finalAttrs.version}/apktool_${finalAttrs.version}.jar";
+    hash = "sha256-2/kwsHbGub4I1XxEnKzvw73Wtx69WbMGb8Dh9bFPlCM=";
+  };
+
+  sourceRoot = ".";
+  unpackPhase = ''
+    runHook preUnpack
+    install -Dm644 ${finalAttrs.passthru.aaptManagerSource} \
+      brut.apktool/apktool-lib/src/main/java/brut/androlib/res/AaptManager.java
+    runHook postUnpack
+  '';
+
   patches = [ ./aapt/store.patch ];
   postPatch = ''
     substituteInPlace brut.apktool/apktool-lib/src/main/java/brut/androlib/res/AaptManager.java \
@@ -76,51 +46,70 @@ stdenvNoCC.mkDerivation (finalAttrs: {
   nativeBuildInputs = [
     jdk17
     makeWrapper
-    python315
+    unzip
+    zip
   ];
   dontConfigure = true;
 
-  # javac compiles APKtool, smali, baksmali and dexlib2 from pinned sources
-  # The fixed Maven cache contains only support libraries and parser generators
+  # Recompile only the class that selects the host resource compiler
   buildPhase = ''
     runHook preBuild
-    ${lib.meta.getExe python315} ${./build.py} ${smali} ${dependencyCache} ${finalAttrs.version}
+    javac --release 8 -encoding UTF-8 -cp "$src" -d classes \
+      brut.apktool/apktool-lib/src/main/java/brut/androlib/res/AaptManager.java
     runHook postBuild
   '';
   installPhase = ''
     runHook preInstall
-    install -Dm444 apktool.jar "$out/share/java/apktool.jar"
-    # The direct javac build bypasses smali's JAR license inclusion
-    install -Dm444 LICENSE.md "$out/share/licenses/apktool/LICENSE"
-    install -Dm444 ${smali}/LICENSE "$out/share/licenses/apktool/smali/LICENSE"
-    mkdir -p "$out/share/java/support"
-    ${lib.strings.concatStringsSep "\n" (
-      lib.attrsets.mapAttrsToList (
-        name: path: ''ln -s ${path} "$out/share/java/support/${name}.jar"''
-      ) runtimeDependencies
-    )}
+    install -Dm444 ${finalAttrs.passthru.licenseFile} "$out/share/licenses/apktool/LICENSE"
+    mkdir -p "$out/share/java" "$out/share/licenses/apktool/smali"
+    unzip -p "$src" LICENSE > "$out/share/licenses/apktool/smali/LICENSE"
+
+    jar="$out/share/java/apktool.jar"
+    zip -qd "$src" 'prebuilt/*/aapt2*' --out "$jar"
+    (
+      cd classes
+      class=brut/androlib/res/AaptManager.class
+      touch -t 198001010000 "$class"
+      # Leave the store path in the class visible to Nix's reference scanner
+      zip -0qX "$jar" "$class"
+    )
     makeWrapper ${lib.meta.getExe' jdk17 "java"} "$out/bin/apktool" \
       --add-flags '-Xmx1024M' \
       --add-flags '-Dfile.encoding=utf-8' \
       --add-flags '-Djdk.util.zip.disableZip64ExtraFieldValidation=true' \
       --add-flags '-Djdk.nio.zipfs.allowDotZipEntry=true' \
-      --add-flags "-cp $out/share/java/apktool.jar:$out/share/java/support/*" \
-      --add-flags brut.apktool.Main
+      --add-flags "-jar $out/share/java/apktool.jar"
     runHook postInstall
   '';
 
   passthru = {
-    inherit dependencies runtimeDependencies dependencySpecs;
+    inherit aapt2 aapt2Source;
     jar = "${finalAttrs.finalPackage}/share/java/apktool.jar";
-    dependencyManifest = ./deps.json;
-    buildScript = ./build.py;
-    inherit (updaters) updateScript dependencyRecorder;
-    inherit aapt2 dependencyCache;
-    smaliSource = smali;
+    aaptManagerSource = fetchurl {
+      url = "https://raw.githubusercontent.com/iBotPeaches/Apktool/v${finalAttrs.version}/brut.apktool/apktool-lib/src/main/java/brut/androlib/res/AaptManager.java";
+      hash = "sha256-PgimPc94UkQGSK3g6a49mA7cfRYSRyk9ObXuLtmHKIY=";
+    };
+    licenseFile = fetchurl {
+      url = "https://raw.githubusercontent.com/iBotPeaches/Apktool/v${finalAttrs.version}/LICENSE.md";
+      hash = "sha256-xJxT/ceeEUOhiS63MztZXuzb5AYj5yvjJSZ9soy3IRQ=";
+    };
+    updateScript = nix-update-script {
+      attrPath = "apktool-source";
+      extraArgs = [
+        "--flake"
+        "--override-filename"
+        "pkgs/tools/apktool/package.nix"
+        "--subpackage"
+        "aaptManagerSource"
+        "--subpackage"
+        "licenseFile"
+      ];
+    };
   };
   meta = {
-    description = "Android APK decoder and rebuilder compiled from source";
+    description = "Android APK decoder and rebuilder";
     homepage = "https://apktool.org";
+    changelog = "https://github.com/iBotPeaches/Apktool/releases/tag/v${finalAttrs.version}";
     license = with lib.licenses; [
       asl20
       bsd3

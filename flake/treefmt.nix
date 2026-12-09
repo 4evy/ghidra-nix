@@ -17,7 +17,6 @@
       # Literal payloads and templates keep their source formatting
       "pkgs/ghidra/knowledge/windows/data/assertions.h"
       "pkgs/ghidra/knowledge/xbox/data/preamble.h"
-      "pkgs/tools/apktool/update/support.gradle.in"
     ];
 
     formatter = {

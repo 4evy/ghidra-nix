@@ -8,7 +8,7 @@ import sys
 from pathlib import Path
 
 version = subprocess.check_output(
-    ["nix", "eval", "--raw", "path:.#apktool-source.aapt2.version"],
+    ["nix", "eval", "--raw", "path:.#apktool-source.aapt2Source.version"],
     text=True,
 ).strip()
 manifest = Path("pkgs/tools/apktool/aapt/sources.json")
@@ -20,7 +20,7 @@ for spec in specs.values():
 manifest.write_text(json.dumps(specs, indent=2) + "\n")
 for name in specs:
     # Quoting preserves nested AOSP subtree names containing slashes
-    attribute = "apktool-source.aapt2.sources." + json.dumps(name)
+    attribute = "apktool-source.aapt2Source.sources." + json.dumps(name)
     subprocess.run(
         [
             sys.argv[1],

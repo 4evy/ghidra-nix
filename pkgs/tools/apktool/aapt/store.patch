@@ -11,7 +11,7 @@
  
  import java.io.File;
  
-@@ -35,36 +32,7 @@
+@@ -35,43 +32,14 @@
      }
  
      public static File getBinaryFile() throws AndrolibException {
@@ -48,8 +48,8 @@
 +        return new File("@aapt2@");
      }
  
-     private static void setBinaryExecutable(File binFile) throws AndrolibException {
-@@ -71,7 +39,7 @@
+-    private static void setBinaryExecutable(File binFile) throws AndrolibException {
++    public static void setBinaryExecutable(File binFile) throws AndrolibException {
          if (!binFile.isFile() || !binFile.canRead()) {
              throw new AndrolibException("Could not read aapt binary: " + binFile.getPath());
          }
