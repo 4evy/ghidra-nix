@@ -5,6 +5,7 @@
   copyDesktopItems,
   desktopToDarwinBundle,
   makeBinaryWrapper,
+  python315,
   core,
   knowledge,
   extensionCatalog,
@@ -36,8 +37,7 @@ stdenvNoCC.mkDerivation (finalAttrs: {
   installPhase = ''
     runHook preInstall
     root="$out/lib/ghidra"
-    mkdir -p "$out" "$sdk"
-    cp -rs --no-preserve=mode ${core}/. "$out/"
+    ${python315.interpreter} ${./link-tree.py} client ${core} "$out"
     ${lib.optionalString withPlatformKnowledge ''
       cp -rs --no-preserve=mode ${knowledge} "$root/Ghidra/Features/PlatformKnowledge"
     ''}
@@ -52,8 +52,7 @@ stdenvNoCC.mkDerivation (finalAttrs: {
     ln -s ${core.server}/* "$server/"
     ln -s ${core.extensions}/* "$extensions/"
     ${launchers.postFixup}
-    cp -rs --no-preserve=mode ${core.sdk}/. "$sdk/"
-    cp -rs --no-clobber --no-preserve=mode "$root/"* "$sdk/lib/ghidra/"
+    ${python315.interpreter} ${./link-tree.py} sdk ${core.sdk}/lib/ghidra "$root" "$sdk/lib/ghidra"
     runHook postInstall
   '';
   passthru = removeAttrs core.passthru [ "clientDesktopItems" ] // {
