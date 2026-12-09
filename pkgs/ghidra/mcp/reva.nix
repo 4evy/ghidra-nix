@@ -7,7 +7,7 @@
   reva,
   moduleRoot ? (ghidra.withExtensions (_: [ reva ])).moduleRoot,
 }:
-python3Packages.buildPythonApplication {
+python3Packages.buildPythonApplication (finalAttrs: {
   pname = "ghidra-reva-mcp";
   inherit (reva) version src;
   pyproject = true;
@@ -16,7 +16,7 @@ python3Packages.buildPythonApplication {
     python3Packages.setuptools-scm
     python3Packages.wheel
   ];
-  env.SETUPTOOLS_SCM_PRETEND_VERSION = reva.version;
+  env.SETUPTOOLS_SCM_PRETEND_VERSION = finalAttrs.version;
   dependencies = [
     pyghidra
     python3Packages.mcp
@@ -56,4 +56,4 @@ python3Packages.buildPythonApplication {
     mainProgram = "mcp-reva";
     inherit (ghidra.meta) platforms;
   };
-}
+})

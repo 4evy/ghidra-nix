@@ -5,14 +5,13 @@
 }:
 let
   release = import ./source.nix;
-  inherit (release) version;
   asset = release.platforms.${stdenvNoCC.hostPlatform.system}.core;
 in
-stdenvNoCC.mkDerivation {
+stdenvNoCC.mkDerivation (finalAttrs: {
   pname = "frida-core";
-  inherit version;
+  inherit (release) version;
   src = fetchurl {
-    url = "https://github.com/frida/frida/releases/download/${version}/frida-core-devkit-${version}-${asset.target}.tar.xz";
+    url = "https://github.com/frida/frida/releases/download/${finalAttrs.version}/frida-core-devkit-${finalAttrs.version}-${asset.target}.tar.xz";
     inherit (asset) hash;
   };
 
@@ -37,4 +36,4 @@ stdenvNoCC.mkDerivation {
     platforms = builtins.attrNames release.platforms;
     sourceProvenance = [ lib.sourceTypes.binaryNativeCode ];
   };
-}
+})

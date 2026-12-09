@@ -3,7 +3,7 @@
   python3Packages,
   source,
 }:
-python3Packages.buildPythonApplication {
+python3Packages.buildPythonApplication (finalAttrs: {
   pname = "ghidra-mcp-bridge";
   inherit (source) version src;
   pyproject = true;
@@ -27,9 +27,9 @@ python3Packages.buildPythonApplication {
   meta = {
     description = "MCP stdio and SSE bridge to the GhidraMCP HTTP server";
     homepage = "https://github.com/bethington/ghidra-mcp";
-    changelog = "https://github.com/bethington/ghidra-mcp/releases/tag/v${source.version}";
+    changelog = "https://github.com/bethington/ghidra-mcp/releases/tag/v${finalAttrs.version}";
     license = lib.licenses.asl20;
     mainProgram = "bridge-mcp-ghidra";
     platforms = lib.systems.doubles.unix;
   };
-}
+})

@@ -24,15 +24,15 @@
   license,
 }:
 let
-  profiles = builtins.attrNames (lib.trivial.importJSON ./data/targets.json);
   systemFlags = if hosted then callPackage ./sysroots.nix { } else { };
-  targetFlags = writeText "ghidra-${name}-target-flags.json" (
-    builtins.toJSON (
-      lib.genAttrs profiles (
-        profile: (systemFlags.${profile} or [ ]) ++ (clangFlagsByProfile.${profile} or [ ])
-      )
-    )
-  );
+  targetFlags = lib.trivial.pipe ./data/targets.json [
+    lib.trivial.importJSON
+    (lib.attrsets.mapAttrs (
+      profile: _: (systemFlags.${profile} or [ ]) ++ (clangFlagsByProfile.${profile} or [ ])
+    ))
+    builtins.toJSON
+    (writeText "ghidra-${name}-target-flags.json")
+  ];
   arguments = [
     "--name=${name}"
     "--windows-convention=${windowsConvention}"

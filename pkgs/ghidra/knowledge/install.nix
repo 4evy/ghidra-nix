@@ -50,19 +50,18 @@ let
   batch =
     profile: compiler: jobs:
     let
-      manifest = writeText "ghidra-${profile}-inventory.json" (
-        builtins.toJSON (
-          builtins.listToAttrs (
-            map (
-              job:
-              # Only the basename is a JSON key; -import retains the input context
-              lib.nameValuePair (builtins.unsafeDiscardStringContext (baseNameOf job.input)) (
-                removeAttrs job [ "input" ]
-              )
-            ) jobs
+      manifest = lib.trivial.pipe jobs [
+        (map (
+          job:
+          # Only the basename is a JSON key; -import retains the input context
+          lib.nameValuePair (builtins.unsafeDiscardStringContext (baseNameOf job.input)) (
+            removeAttrs job [ "input" ]
           )
-        )
-      );
+        ))
+        builtins.listToAttrs
+        builtins.toJSON
+        (writeText "ghidra-${profile}-inventory.json")
+      ];
     in
     runCommand "ghidra-archives-${profile}" archiveInputs ''
       ${builder profile manifest ./BuildFrameworkArchive.java}

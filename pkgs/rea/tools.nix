@@ -93,9 +93,7 @@ let
     {
       packages = map (name: selection.${name}) (builtins.filter (name: catalog.${name}.onPath) names);
       environment =
-        lib.lists.foldl' (
-          environment: name: environment // catalog.${name}.environment selection.${name}
-        ) { } names
+        lib.attrsets.mergeAttrsList (map (name: catalog.${name}.environment selection.${name}) names)
         // lib.attrsets.optionalAttrs (selection.wakaru != null && selection.limits != null) {
           REA_JAVASCRIPT_PRLIMIT_COMMAND = command selection.limits "prlimit";
         };
