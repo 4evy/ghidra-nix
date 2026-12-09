@@ -2,12 +2,11 @@
   config,
   lib,
   ghidraPkgs,
+  ghidraPackages,
   ...
 }:
 let
-  pkgs = ghidraPkgs;
   cfg = config.programs.ghidra.mcp.bridge;
-  packages = import ../../default.nix { inherit pkgs; };
   runtimePath = lib.types.addCheck lib.types.str (
     path: lib.strings.hasPrefix "/" path && !lib.strings.hasPrefix builtins.storeDir path
   );
@@ -20,22 +19,22 @@ let
     "0.0.0.0"
     "::"
   ];
-  serviceHost =
-    let
-      address =
-        if service.bindAddress == "::" then
-          "::1"
-        else if service.bindAddress == "0.0.0.0" then
-          "127.0.0.1"
-        else
-          service.bindAddress;
-    in
-    if lib.strings.hasInfix ":" address then "[${address}]" else address;
+  serviceHost = lib.trivial.pipe service.bindAddress [
+    (
+      address:
+      {
+        "::" = "::1";
+        "0.0.0.0" = "127.0.0.1";
+      }
+      .${address} or address
+    )
+    (address: if lib.strings.hasInfix ":" address then "[${address}]" else address)
+  ];
 in
 {
   options.programs.ghidra.mcp.bridge = {
     enable = lib.options.mkEnableOption "the GhidraMCP bridge wrapper";
-    package = lib.options.mkPackageOption packages "ghidra-mcp-bridge" {
+    package = lib.options.mkPackageOption ghidraPackages "ghidra-mcp-bridge" {
       pkgsText = "ghidra-nix.packages.\${pkgs.system}";
       extraDescription = "The wrapper adds your connection settings.";
     };
@@ -124,16 +123,17 @@ in
   config.programs.ghidra.mcp.bridge.environmentFile = lib.modules.mkIf service.enable (
     lib.modules.mkDefault service.environmentFile
   );
-  config.programs.ghidra.mcp.bridge.finalPackage = pkgs.writeShellScriptBin "bridge-mcp-ghidra" ''
-    set -eu
-    ${lib.strings.concatMapAttrsStringSep "\n" (
-      name: value: "export ${lib.strings.escapeShellArg "${name}=${value}"}"
-    ) connection.environment}
-    ${lib.strings.optionalString (cfg.environmentFile != null) ''
-      set -a
-      . ${lib.strings.escapeShellArg cfg.environmentFile}
-      set +a
-    ''}
-    exec ${lib.strings.escapeShellArgs connection.arguments} "$@"
-  '';
+  config.programs.ghidra.mcp.bridge.finalPackage =
+    ghidraPkgs.writeShellScriptBin "bridge-mcp-ghidra" ''
+      set -eu
+      ${lib.strings.concatMapAttrsStringSep "\n" (
+        name: value: "export ${lib.strings.escapeShellArg "${name}=${value}"}"
+      ) connection.environment}
+      ${lib.strings.optionalString (cfg.environmentFile != null) ''
+        set -a
+        . ${lib.strings.escapeShellArg cfg.environmentFile}
+        set +a
+      ''}
+      exec ${lib.strings.escapeShellArgs connection.arguments} "$@"
+    '';
 }

@@ -1,16 +1,7 @@
-{
-  config,
-  lib,
-  pkgs,
-  ...
-}:
+{ config, lib, ... }:
 let
-  helper = pkgs.callPackage ./helpers.nix { inherit lib; };
-  server = config.services.ghidra-server;
-  mcp = config.services.ghidra-mcp;
   services = {
-    ghidra-server = "server";
-    ghidra-mcp = "mcp";
+    inherit (config.services) ghidra-server ghidra-mcp;
   };
 in
 {
@@ -21,14 +12,10 @@ in
         services = lib.attrsets.mapAttrs (name: _: {
           stateDir = lib.modules.mkDefault "/var/lib/${name}";
         }) services;
-        assertions = helper.assertions server mcp;
       }
     ]
     ++ lib.attrsets.mapAttrsToList (
-      name: kind:
-      let
-        cfg = config.services.${name};
-      in
+      name: cfg:
       lib.modules.mkIf cfg.enable {
         assertions = [
           {
@@ -41,7 +28,7 @@ in
           /usr/bin/install -d -m 0700 -o ${lib.strings.escapeShellArg cfg.user} -g ${lib.strings.escapeShellArg cfg.group} ${lib.strings.escapeShellArg cfg.stateDir}
         '';
         launchd.daemons.${name}.serviceConfig = {
-          ProgramArguments = [ (toString (helper.launcher kind cfg)) ];
+          ProgramArguments = [ (toString cfg.launcher) ];
           UserName = cfg.user;
           GroupName = cfg.group;
           RunAtLoad = cfg.autoStart;

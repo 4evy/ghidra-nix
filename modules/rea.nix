@@ -2,23 +2,29 @@
   config,
   lib,
   ghidraPkgs,
+  ghidraPackages,
   ...
 }:
 let
   pkgs = ghidraPkgs;
   cfg = config.programs.rea;
-  packages = import ../default.nix { inherit pkgs; };
-  toolSet = pkgs.callPackage ./rea/tools.nix { inherit lib packages; };
+  toolSet = pkgs.callPackage ./rea/tools.nix {
+    inherit lib;
+    packages = ghidraPackages;
+  };
   selectedTools = toolSet.select cfg.tools.packages;
-  settingsEnvironment = lib.attrsets.mapAttrs (
-    name: value:
-    if name == "REA_GHIDRA_DISABLED_ANALYZERS" then
-      lib.strings.concatStringsSep "," value
-    else if builtins.isList value || builtins.isBool value then
-      builtins.toJSON value
-    else
-      toString value
-  ) (lib.attrsets.filterAttrs (_: value: value != null) cfg.settings);
+  settingsEnvironment = lib.trivial.pipe cfg.settings [
+    (lib.attrsets.filterAttrs (_: value: value != null))
+    (lib.attrsets.mapAttrs (
+      name: value:
+      if name == "REA_GHIDRA_DISABLED_ANALYZERS" then
+        lib.strings.concatStringsSep "," value
+      else if builtins.isList value || builtins.isBool value then
+        builtins.toJSON value
+      else
+        toString value
+    ))
+  ];
   # Keep tool selection in a cheap outer wrapper, not the JavaScript build
   configuredPackage =
     if cfg.tools.enable then
@@ -33,7 +39,7 @@ in
 {
   options.programs.rea = {
     enable = lib.options.mkEnableOption "the REA CLI and MCP server";
-    package = lib.options.mkPackageOption packages "rea" {
+    package = lib.options.mkPackageOption ghidraPackages "rea" {
       pkgsText = "ghidra-nix.packages.\${pkgs.system}";
       extraDescription = "With tools.enable, it must accept runtimeInputs and toolEnvironment overrides.";
     };

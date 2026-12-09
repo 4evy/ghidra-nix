@@ -5,12 +5,8 @@
   ...
 }:
 let
-  helper = pkgs.callPackage ./helpers.nix { inherit lib; };
-  server = config.services.ghidra-server;
-  mcp = config.services.ghidra-mcp;
   services = {
-    ghidra-server = "server";
-    ghidra-mcp = "mcp";
+    inherit (config.services) ghidra-server ghidra-mcp;
   };
 in
 {
@@ -23,14 +19,10 @@ in
           user = lib.modules.mkDefault config.home.username;
           group = lib.modules.mkDefault config.home.username;
         }) services;
-        assertions = helper.assertions server mcp;
       }
     ]
     ++ lib.attrsets.mapAttrsToList (
-      name: kind:
-      let
-        cfg = config.services.${name};
-      in
+      name: cfg:
       lib.modules.mkIf cfg.enable {
         assertions = [
           {
@@ -41,10 +33,10 @@ in
         systemd.user.services = lib.modules.mkIf pkgs.stdenv.hostPlatform.isLinux {
           ${name} = {
             Unit.Description =
-              if kind == "server" then "Ghidra repository server" else "GhidraMCP headless HTTP server";
+              if name == "ghidra-server" then "Ghidra repository server" else "GhidraMCP headless HTTP server";
             Service = {
               Type = "simple";
-              ExecStart = toString (helper.launcher kind cfg);
+              ExecStart = toString cfg.launcher;
               Restart = "on-failure";
               RestartSec = 5;
               UMask = "0077";
@@ -57,7 +49,7 @@ in
           ${name} = {
             enable = true;
             config = {
-              ProgramArguments = [ (toString (helper.launcher kind cfg)) ];
+              ProgramArguments = [ (toString cfg.launcher) ];
               RunAtLoad = cfg.autoStart;
               KeepAlive = {
                 SuccessfulExit = false;

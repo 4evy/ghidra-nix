@@ -2,12 +2,11 @@
   config,
   lib,
   ghidraPkgs,
+  ghidraPackages,
   ...
 }:
 let
-  pkgs = ghidraPkgs;
   cfg = config.programs.ghidra.ai;
-  packages = import ../../default.nix { inherit pkgs; };
 in
 {
   imports = [
@@ -41,17 +40,19 @@ in
 
   config = lib.modules.mkMerge [
     {
-      programs.ghidra.ai.installation = packages.rea-ghidra.override {
-        ghidra = config.programs.ghidra.package.unconfiguredPackage;
+      programs.ghidra.ai.installation = ghidraPackages.rea-ghidra.override {
+        ghidra = config.programs.ghidra.basePackage;
         extensions = config.programs.ghidra.package.selectedExtensions;
       };
-      programs.ghidra.ai.instructionsFile = pkgs.writeText "ghidra-ai-instructions.md" cfg.instructions;
+      programs.ghidra.ai.instructionsFile = ghidraPkgs.writeText "ghidra-ai-instructions.md" cfg.instructions;
     }
     (lib.modules.mkIf config.programs.ghidra.enable {
       programs.ghidra.pyghidra.enable = lib.modules.mkDefault true;
       programs.rea.enable = lib.modules.mkDefault cfg.servers.rea.enable;
       # Bind REA's release policy and runtime to the same selected installation
-      programs.rea.package = lib.modules.mkDefault (packages.rea.override { ghidra = cfg.installation; });
+      programs.rea.package = lib.modules.mkDefault (
+        ghidraPackages.rea.override { ghidra = cfg.installation; }
+      );
       programs.ghidra.mcp.bridge.enable = lib.modules.mkDefault cfg.servers.ghidra.enable;
     })
   ];

@@ -1,13 +1,13 @@
 {
   config,
   lib,
+  options,
   ghidraPkgs,
+  ghidraPackages,
   ...
 }:
 let
-  pkgs = ghidraPkgs;
   cfg = config.programs.ghidra;
-  packages = import ../default.nix { inherit pkgs; };
   # launch.sh expands caller VM arguments as whitespace-separated words
   javaArgument = lib.types.strMatching "[^ \t\r\n]+";
   absolutePath = lib.types.strMatching "/.*";
@@ -28,13 +28,19 @@ let
       description = "Max ${label} heap size. Null keeps Ghidra's default.";
     };
   };
-  configure = pkgs.callPackage ./ghidra/package.nix {
-    inherit lib cfg packages;
+  configure = ghidraPkgs.callPackage ./ghidra/package.nix {
+    inherit lib cfg;
+    packages = ghidraPackages;
   };
 in
 {
   options.programs.ghidra = {
     package = lib.options.mkOption { apply = configure; };
+    basePackage = lib.options.mkOption {
+      type = lib.types.package;
+      internal = true;
+      description = "Selected Ghidra package before launcher and extension configuration.";
+    };
     extensions = lib.options.mkOption {
       type = lib.types.listOf lib.types.package;
       default = [ ];
@@ -94,6 +100,10 @@ in
     };
   };
 
-  # Extend the native NixOS option without adding a competing option default
-  config.programs.ghidra.package = lib.modules.mkDefault packages.ghidra;
+  config.programs.ghidra = {
+    # Extend the native NixOS option without adding a competing option default
+    package = lib.modules.mkDefault ghidraPackages.ghidra;
+    # The AI extension catalog needs the definitions before package.apply
+    basePackage = lib.modules.mkAliasDefinitions options.programs.ghidra.package;
+  };
 }

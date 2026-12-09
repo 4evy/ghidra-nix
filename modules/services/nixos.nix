@@ -1,16 +1,9 @@
-{
-  config,
-  lib,
-  pkgs,
-  ...
-}:
+{ config, lib, ... }:
 let
-  helper = pkgs.callPackage ./helpers.nix { inherit lib; };
   server = config.services.ghidra-server;
   mcp = config.services.ghidra-mcp;
   services = {
-    ghidra-server = "server";
-    ghidra-mcp = "mcp";
+    inherit (config.services) ghidra-server ghidra-mcp;
   };
 in
 {
@@ -30,7 +23,6 @@ in
           user = lib.modules.mkDefault name;
           group = lib.modules.mkDefault name;
         }) services;
-        assertions = helper.assertions server mcp;
         networking.firewall.allowedTCPPorts =
           lib.lists.optionals (server.enable && server.openFirewall) [
             server.port
@@ -41,10 +33,7 @@ in
       }
     ]
     ++ lib.attrsets.mapAttrsToList (
-      name: kind:
-      let
-        cfg = config.services.${name};
-      in
+      name: cfg:
       lib.modules.mkIf cfg.enable {
         users.users = lib.modules.mkIf (cfg.user == name) {
           ${name} = {
@@ -61,7 +50,7 @@ in
         };
         systemd.services.${name} = {
           description =
-            if kind == "server" then "Ghidra repository server" else "GhidraMCP headless HTTP server";
+            if name == "ghidra-server" then "Ghidra repository server" else "GhidraMCP headless HTTP server";
           wantedBy = lib.lists.optional cfg.autoStart "multi-user.target";
           wants = [ "network-online.target" ];
           after = [ "network-online.target" ];
@@ -69,7 +58,7 @@ in
             Type = "simple";
             User = cfg.user;
             Group = cfg.group;
-            ExecStart = helper.launcher kind cfg;
+            ExecStart = cfg.launcher;
             Restart = "on-failure";
             RestartSec = 5;
             UMask = "0077";

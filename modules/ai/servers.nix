@@ -2,12 +2,12 @@
   config,
   lib,
   ghidraPkgs,
+  ghidraPackages,
   ...
 }:
 let
   pkgs = ghidraPkgs;
   cfg = config.programs.ghidra.ai;
-  packages = import ../../default.nix { inherit pkgs; };
   bridge = config.programs.ghidra.mcp.bridge;
   bridgeConnection = import ../services/connection.nix { inherit lib; } bridge;
   environmentType = lib.types.addCheck (lib.types.attrsOf lib.types.str) (
@@ -64,7 +64,7 @@ let
       exec ${lib.strings.escapeShellArgs ([ server.command ] ++ server.args)} "$@"
     ''
   ) selected;
-  ghidra = config.programs.ghidra.package.unconfiguredPackage;
+  ghidra = config.programs.ghidra.basePackage;
   extensions = config.programs.ghidra.package.selectedExtensions;
   extensionRoot = ghidra.withExtensions (_: extensions);
   # Headless services also work when the client MCP extension is opted out
@@ -72,15 +72,12 @@ let
     if cfg.extensionPackages.ghidra-mcp != null then
       cfg.extensionPackages.ghidra-mcp
     else
-      let
-        base = extensionRoot.ghidra;
-      in
-      packages.ghidra-mcp-extension.override {
-        ghidra = base;
-        jdk25 = base.jdk;
+      ghidraPackages.ghidra-mcp-extension.override {
+        ghidra = extensionRoot.ghidra;
+        jdk25 = extensionRoot.ghidra.jdk;
       };
   headlessRoot = ghidra.withExtensions (_: lib.lists.unique (extensions ++ [ headlessExtension ]));
-  headless = packages.ghidra-mcp-headless.override {
+  headless = ghidraPackages.ghidra-mcp-headless.override {
     inherit ghidra;
     jdk25 = ghidra.jdk;
     extension = headlessRoot;
@@ -107,7 +104,7 @@ let
     reva = cfg.extensionPackages.reva;
     moduleRoot = extensionRoot.moduleRoot;
   };
-  nativeaotAdapter = packages.rea-ghidra-nativeaot.override {
+  nativeaotAdapter = ghidraPackages.rea-ghidra-nativeaot.override {
     inherit ghidra;
     ghidraNativeaot = cfg.extensionPackages.nativeaot;
     rea = config.programs.rea.package;
@@ -225,7 +222,7 @@ in
         };
         jadx = {
           enable = lib.modules.mkDefault false;
-          command = lib.modules.mkDefault (lib.meta.getExe packages.jadx-headless-mcp);
+          command = lib.modules.mkDefault (lib.meta.getExe ghidraPackages.jadx-headless-mcp);
         };
         rea-nativeaot = {
           enable = lib.modules.mkDefault false;

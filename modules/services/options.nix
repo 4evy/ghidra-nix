@@ -1,18 +1,30 @@
-{ lib, ghidraPkgs, ... }:
+{
+  config,
+  lib,
+  pkgs,
+  ghidraPackages,
+  ...
+}:
 let
-  pkgs = ghidraPkgs;
-  packages = import ../../default.nix { inherit pkgs; };
+  helper = pkgs.callPackage ./helpers.nix { inherit lib; };
   absolutePath = lib.types.addCheck lib.types.str (lib.strings.hasPrefix "/");
   runtimePath = lib.types.addCheck absolutePath (path: !lib.strings.hasPrefix builtins.storeDir path);
-  common = name: package: {
+  common = kind: name: package: {
     enable = lib.options.mkEnableOption name;
-    package = lib.options.mkPackageOption packages package {
+    package = lib.options.mkPackageOption ghidraPackages package {
       pkgsText = "ghidra-nix.packages.\${pkgs.system}";
       extraDescription = lib.strings.optionalString (package == "ghidra-mcp-headless") ''
         Defaults to programs.ghidra's selected installation, JDK and
         extensions, adding the MCP server extension when needed.
         An explicit service package overrides this selection.
       '';
+    };
+    launcher = lib.options.mkOption {
+      type = lib.types.package;
+      readOnly = true;
+      internal = true;
+      default = helper.launcher kind config.services."ghidra-${kind}";
+      description = "Service entry point with the configured environment and arguments.";
     };
     stateDir = lib.options.mkOption {
       type = runtimePath;
@@ -68,7 +80,7 @@ let
 in
 {
   options.services = {
-    ghidra-server = common "the Ghidra repository server" "ghidra-server" // {
+    ghidra-server = common "server" "the Ghidra repository server" "ghidra-server" // {
       bindAddress = lib.options.mkOption {
         type = lib.types.str;
         default = "127.0.0.1";
@@ -131,7 +143,7 @@ in
         '';
       };
     };
-    ghidra-mcp = common "the GhidraMCP headless HTTP server" "ghidra-mcp-headless" // {
+    ghidra-mcp = common "mcp" "the GhidraMCP headless HTTP server" "ghidra-mcp-headless" // {
       bindAddress = lib.options.mkOption {
         type = lib.types.str;
         default = "127.0.0.1";
@@ -191,4 +203,6 @@ in
       };
     };
   };
+
+  config.assertions = helper.assertions config.services.ghidra-server config.services.ghidra-mcp;
 }

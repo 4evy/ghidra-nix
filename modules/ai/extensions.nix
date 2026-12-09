@@ -1,41 +1,30 @@
 {
   config,
   lib,
-  options,
   ghidraPkgs,
+  ghidraPackages,
   ...
 }:
 let
-  pkgs = ghidraPkgs;
   cfg = config.programs.ghidra.ai;
-  packages = import ../../default.nix { inherit pkgs; };
-  # Read the selected input before package.apply adds this extension catalog
-  packageOption = options.programs.ghidra.package;
-  selectedPackage =
-    (lib.modules.mergeDefinitions [
-      "programs"
-      "ghidra"
-      "package"
-    ] packageOption.type packageOption.definitionsWithLocations).mergedValue;
-  # Build against the full client, not an extension-only wrapper output
   unwrap = package: if package ? ghidra then unwrap package.ghidra else package;
-  ghidra = unwrap selectedPackage;
+  ghidra = unwrap config.programs.ghidra.basePackage;
   catalog = import ../../pkgs/ghidra/extensions/catalog.nix {
-    inherit pkgs;
-    packages = packages // {
+    pkgs = ghidraPkgs;
+    packages = ghidraPackages // {
       inherit ghidra;
-      ghidra-allegrex = packages.ghidra-allegrex.override {
+      ghidra-allegrex = ghidraPackages.ghidra-allegrex.override {
         inherit ghidra;
         jdk25 = ghidra.jdk;
         ghidra-sleigh = ghidra.native.sleigh;
       };
-      ghidra-gamecube-loader = packages.ghidra-gamecube-loader.override {
+      ghidra-gamecube-loader = ghidraPackages.ghidra-gamecube-loader.override {
         inherit ghidra;
         jdk25 = ghidra.jdk;
         ghidra-sleigh = ghidra.native.sleigh;
       };
-      ghidra-nativeaot = packages.ghidra-nativeaot.override { inherit ghidra; };
-      ghidra-mcp-extension = packages.ghidra-mcp-extension.override {
+      ghidra-nativeaot = ghidraPackages.ghidra-nativeaot.override { inherit ghidra; };
+      ghidra-mcp-extension = ghidraPackages.ghidra-mcp-extension.override {
         inherit ghidra;
         jdk25 = ghidra.jdk;
       };
@@ -68,9 +57,11 @@ in
   config = {
     programs.ghidra.ai = {
       extensionPackages = lib.attrsets.mapAttrs (_: lib.modules.mkDefault) catalog;
-      selectedExtensions = lib.lists.unique (
-        builtins.filter (extension: extension != null) (builtins.attrValues cfg.extensionPackages)
-      );
+      selectedExtensions = lib.trivial.pipe cfg.extensionPackages [
+        builtins.attrValues
+        (builtins.filter (extension: extension != null))
+        lib.lists.unique
+      ];
     };
     programs.ghidra.extensions = lib.modules.mkIf config.programs.ghidra.enable cfg.selectedExtensions;
   };

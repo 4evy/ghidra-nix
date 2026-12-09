@@ -1,13 +1,11 @@
 {
   config,
   lib,
-  ghidraPkgs,
+  ghidraPackages,
   ...
 }:
 let
-  pkgs = ghidraPkgs;
   cfg = config.services.ghidra-bsim;
-  packages = import ../../default.nix { inherit pkgs; };
   runtimePath = lib.types.addCheck lib.types.str (
     path: lib.strings.hasPrefix "/" path && !lib.strings.hasPrefix builtins.storeDir path
   );
@@ -15,7 +13,7 @@ in
 {
   options.services.ghidra-bsim = {
     enable = lib.options.mkEnableOption "Ghidra BSim support in the NixOS PostgreSQL service";
-    extension = lib.options.mkPackageOption packages "ghidra-bsim-postgresql" {
+    extension = lib.options.mkPackageOption ghidraPackages "ghidra-bsim-postgresql" {
       pkgsText = "ghidra-nix.packages.\${pkgs.system}";
       extraDescription = ''
         Installs lshvector, not a separate daemon. Select a matching
