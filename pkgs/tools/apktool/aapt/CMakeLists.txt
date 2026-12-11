@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.19)
 project(aapt2 LANGUAGES C CXX)
 set(CMAKE_C_STANDARD 11)
-set(CMAKE_CXX_STANDARD 20)
+set(CMAKE_CXX_STANDARD 23)
 set(SRC ${PROJECT_SOURCE_DIR}/src)
 set(PROTOC_COMPILER "${PROTOC_PATH}")
 add_compile_definitions(_FILE_OFFSET_BITS=64 _GNU_SOURCE)
@@ -15,12 +15,16 @@ find_package(PNG REQUIRED)
 find_package(EXPAT REQUIRED)
 find_package(OpenSSL REQUIRED)
 find_package(PkgConfig REQUIRED)
+find_package(Threads REQUIRED)
 pkg_check_modules(PCRE2 REQUIRED IMPORTED_TARGET libpcre2-8)
 add_library(expat ALIAS EXPAT::EXPAT)
 add_library(png_static ALIAS PNG::PNG)
 add_library(crypto ALIAS OpenSSL::Crypto)
 add_library(ssl ALIAS OpenSSL::SSL)
 add_library(pcre2-8 ALIAS PkgConfig::PCRE2)
+add_library(sdk_system_libs INTERFACE)
+target_link_libraries(sdk_system_libs INTERFACE ZLIB::ZLIB Threads::Threads
+                                                ${CMAKE_DL_LIBS})
 
 # Reuse the matching AOSP source lists, without the unrelated SDK applications
 foreach(
@@ -89,6 +93,7 @@ target_include_directories(
   PRIVATE ${SRC}/incremental_delivery/incfs/util/include ${SRC}/libbase/include
           ${SRC}/core/libutils/include ${SRC}/core/libcutils/include
           ${SRC}/logging/liblog/include)
+include(cmake/protoc.cmake)
 include(build-tools/aapt2.cmake)
 get_target_property(aapt2_libraries aapt2 LINK_LIBRARIES)
 list(REMOVE_ITEM aapt2_libraries libselinux libsepol libpackagelistparser)

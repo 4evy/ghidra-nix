@@ -30,13 +30,13 @@ let
 in
 clangStdenv.mkDerivation (finalAttrs: {
   pname = "aapt2";
-  version = "35.0.2";
+  version = "37.0.0";
   src =
     (fetchFromGitHub {
       owner = "lzhiyong";
       repo = "android-sdk-tools";
       rev = finalAttrs.passthru.sourceRevision;
-      hash = "sha256-RxzUqWOFnMyPPnWuvrTEDS7hiah1G5dH/pXgKpUCsZs=";
+      hash = "sha256-BkdADhXax9UGfU3jFN0/brL39Hi3QUHK214/6OD96no=";
     }).overrideAttrs
       (old: {
         passthru = (old.passthru or { }) // {
@@ -78,8 +78,6 @@ clangStdenv.mkDerivation (finalAttrs: {
         'char soong_build_number[128] = "platform-tools-${finalAttrs.version}";'
     substituteInPlace src/base/tools/aapt2/*.proto \
       --replace-quiet 'frameworks/base/tools/aapt2/' ""
-    substituteInPlace build-tools/aapt2.cmake \
-      --replace-fail '    c++_static' '    ZLIB::ZLIB'
   '';
   cmakeFlags = [
     "-DCMAKE_POLICY_VERSION_MINIMUM=3.5"
@@ -93,7 +91,8 @@ clangStdenv.mkDerivation (finalAttrs: {
   '';
   passthru = {
     inherit sources updateScript;
-    sourceRevision = "aa13480acd6c32f7e1c384a2db76b9e2ba8eb989";
+    # Use the source from the release's linked build, not the unrelated tag tree
+    sourceRevision = "6f4be162f0927e1c454eb5b67979c361d9cc8edd";
     sourceManifest = ./sources.json;
     cmakeProject = ./CMakeLists.txt;
   };

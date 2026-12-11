@@ -1,6 +1,6 @@
 { fetchFromGitHub }:
 let
-  version = "3.1.11";
+  version = "3.2.0";
 in
 {
   inherit version;
@@ -8,6 +8,6 @@ in
     owner = "antoniovazquezblanco";
     repo = "GhidraFindcrypt";
     rev = "v${version}";
-    hash = "sha256-3bg/2UkSS2wCcC9GRDBKfAUNn9jcQIcNHxKsIyFGZQo=";
+    hash = "sha256-6QtvzJF1SoDnwf3Nzg3xDMSHbOTCC48TfxkNm9TOEAs=";
   };
 }

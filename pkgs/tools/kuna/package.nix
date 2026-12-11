@@ -10,24 +10,24 @@
   withDarwinSigning,
 }:
 let
-  revision = "c18463ad6ec508ab3e74cbc099cbdc10dd546a92";
+  revision = "7b341790e20a2994dd19a4eb14525951d0406ab3";
   inherit (stdenv) hostPlatform;
   artifacts = {
     x86_64-linux = {
       target = "linux-x86_64";
-      hash = "sha256-ziGPhx1tKOc7W7baoVoXTtnsCIu3W7s9r8pUsb7URkU=";
+      hash = "sha256-MRiwagweIJHWNNrFGgL+CN4xDRY3tDY4R+kt+22tcf0=";
     };
     aarch64-linux = {
       target = "linux-arm64";
-      hash = "sha256-Hq2GnwVg2XexqdJocAFblnzKJUM2F7Fm/ISg6NurSOE=";
+      hash = "sha256-Rw8mkcNMkQLF6Gi9eQvHM0K3PzIjud13R9kjklivLNY=";
     };
     aarch64-darwin = {
       target = "macos-arm64";
-      hash = "sha256-ZQectsDoNbfI2nyAcPn8rVvMtaOYc1Tg2SwcPwJngRg=";
+      hash = "sha256-3y5xCKhv0LYMEOKhuZYeitOScKd/sDOlI6qOs/gs79c=";
     };
     x86_64-darwin = {
       target = "macos-x86_64";
-      hash = "sha256-AgB1pFNjVoHkRbVfnaSzGh+sM4ZAAZeJeOlRMpFd+XU=";
+      hash = "sha256-S0Ux+rLa9EnQMhAxKgi+JRPLC7xwGk6CE0lEeh+t32A=";
     };
   };
   useRelease = artifacts ? ${hostPlatform.system} && (!hostPlatform.isLinux || hostPlatform.isGnu);
@@ -43,10 +43,10 @@ let
   };
   common = {
     pname = "kuna";
-    version = "1.1016";
+    version = "1.1017";
     src = fetchurl {
       url = "https://github.com/Noelo-Lab/kuna/archive/${revision}.tar.gz";
-      hash = "sha256-BYeKwc/5SyXRPjYpo+qMbuG8heYLJanlOrpCZAD2DeE=";
+      hash = "sha256-ss/6WZ9hkr5JSu8M8G5iDS23xjlKfnOytE8PpZ3M4q8=";
       passthru.rev = revision;
     };
     sourceRoot = "kuna-${revision}/decompiler";

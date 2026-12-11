@@ -19,8 +19,8 @@
   ],
   "provenance": {
     "platform": "Original Xbox only (2001), not Xbox 360, One, or Series",
-    "revision": "fafbe41b48fa00a31b79dd49ad1f86a30adcdd9e",
-    "source_nar_hash": "sha256-Dse4eGo6voHl4b+lZeKASbexSjb0fdiyXC6RgRdU2Lg=",
+    "revision": "848bc0e9b4cfbc07905b95acd63d7a08f82f89dc",
+    "source_nar_hash": "sha256-wAr4GVlHSdEXkv+nMWtnLPvH7ZuygrqnE6wVQhD6zrU=",
     "license": "CC0-1.0",
     "target": "i386-pc-win32",
     "architecture": "32-bit little-endian x86, Pentium III",

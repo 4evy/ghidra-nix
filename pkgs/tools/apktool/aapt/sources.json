@@ -1,57 +1,57 @@
 {
   "core": {
-    "url": "https://android.googlesource.com/platform/system/core/+archive/refs/tags/platform-tools-35.0.2.tar.gz",
-    "hash": "sha256-SLQJQZXslLLZYT/YRiySC6FqO+wDwxMd1W4bzU8Fv7U=",
+    "url": "https://android.googlesource.com/platform/system/core/+archive/refs/tags/android-17.0.0_r1.tar.gz",
+    "hash": "sha256-Kd3dv6X+Y/2zYXkgOvxeIIU/z0pgnFx7OQcrLoYDCn4=",
     "stripRoot": false
   },
   "googletest": {
-    "url": "https://android.googlesource.com/platform/external/googletest/+archive/refs/tags/platform-tools-35.0.2.tar.gz",
-    "hash": "sha256-ALxkAHk+SMrt5fBq1+Ex61rgWf3hCHmfH9S1DC/rAOs=",
+    "url": "https://android.googlesource.com/platform/external/googletest/+archive/refs/tags/android-17.0.0_r1.tar.gz",
+    "hash": "sha256-czhol22B5Qlq60gGHkbDTBJnCazmslhg91SFpo5vXj8=",
     "stripRoot": false
   },
   "incremental_delivery": {
-    "url": "https://android.googlesource.com/platform/system/incremental_delivery/+archive/refs/tags/platform-tools-35.0.2.tar.gz",
-    "hash": "sha256-sqbwRI+2uHb2zOZPvtTfPDgDDPTCQGZWS6pcLGBQHQI=",
+    "url": "https://android.googlesource.com/platform/system/incremental_delivery/+archive/refs/tags/android-17.0.0_r1.tar.gz",
+    "hash": "sha256-4VRrSYrTee8Q7hNmlhvqUpgg+tOkvjms7SjdfTk7bJo=",
     "stripRoot": false
   },
   "libbase": {
-    "url": "https://android.googlesource.com/platform/system/libbase/+archive/refs/tags/platform-tools-35.0.2.tar.gz",
-    "hash": "sha256-ibGax45Lf3iMKg/68xpsMM0Sj0bZSzvJY3kKWXeQfDQ=",
+    "url": "https://android.googlesource.com/platform/system/libbase/+archive/refs/tags/android-17.0.0_r1.tar.gz",
+    "hash": "sha256-KAvh8BsJ0gW6eDvEkOy/Bgt4Y8PUIKe2TJEgFFUB12M=",
     "stripRoot": false
   },
   "libziparchive": {
-    "url": "https://android.googlesource.com/platform/system/libziparchive/+archive/refs/tags/platform-tools-35.0.2.tar.gz",
-    "hash": "sha256-BomhsJqaIkxxuiTukFHc6UXbjIOxwGIkQvTuqpJBk+E=",
+    "url": "https://android.googlesource.com/platform/system/libziparchive/+archive/refs/tags/android-17.0.0_r1.tar.gz",
+    "hash": "sha256-wz5VFaiA1yCzOh7lhEr77fJJYyYwVPHLR4bdnBCkXOs=",
     "stripRoot": false
   },
   "logging": {
-    "url": "https://android.googlesource.com/platform/system/logging/+archive/refs/tags/platform-tools-35.0.2.tar.gz",
-    "hash": "sha256-31VNvYFo7+/JUAFDOCHazsXazCXxAVE4KAV7A2Qpxcg=",
+    "url": "https://android.googlesource.com/platform/system/logging/+archive/refs/tags/android-17.0.0_r1.tar.gz",
+    "hash": "sha256-ojz23na5jXiy9p+1+xiXdXJ9ik8okAGj7NA+K4V0w1s=",
     "stripRoot": false
   },
   "native": {
-    "url": "https://android.googlesource.com/platform/frameworks/native/+archive/refs/tags/platform-tools-35.0.2.tar.gz",
-    "hash": "sha256-8hC37Y1gVP/NKzkyHaFXbVDhrnxmrkArwDnf8dVzagQ=",
+    "url": "https://android.googlesource.com/platform/frameworks/native/+archive/refs/tags/android-17.0.0_r1.tar.gz",
+    "hash": "sha256-OZyR0EUhLk2dTxYN1LbV/bvW9jM33jHObFd70F36z7g=",
     "stripRoot": false
   },
   "soong": {
-    "url": "https://android.googlesource.com/platform/build/soong/+archive/refs/tags/platform-tools-35.0.2.tar.gz",
-    "hash": "sha256-J/eN5Lb6BUgGy9Nn2zU3QH+iaq/7Oq+BG19U0VKvgZ4=",
+    "url": "https://android.googlesource.com/platform/build/soong/+archive/refs/tags/android-17.0.0_r1.tar.gz",
+    "hash": "sha256-fdTvRymStRP+Z5ye/HdLLaO3o/iBx7vHh/pziHZ5HrE=",
     "stripRoot": false
   },
   "base/libs/androidfw": {
-    "url": "https://android.googlesource.com/platform/frameworks/base/+archive/refs/tags/platform-tools-35.0.2/libs/androidfw.tar.gz",
-    "hash": "sha256-jNnC2/z7EBa8rMZarsy3X4VFDN3KbxChciujjnOH1EY=",
+    "url": "https://android.googlesource.com/platform/frameworks/base/+archive/refs/tags/android-17.0.0_r1/libs/androidfw.tar.gz",
+    "hash": "sha256-YpP7AcZ4EXqR6grkCVN/p6kA+uekKPQZLd15QMVXLkI=",
     "stripRoot": false
   },
   "base/tools/aapt2": {
-    "url": "https://android.googlesource.com/platform/frameworks/base/+archive/refs/tags/platform-tools-35.0.2/tools/aapt2.tar.gz",
-    "hash": "sha256-o7I3FEOxjf477D7d6mNF0ToX7Tq+ZfHizez3DGUmRRQ=",
+    "url": "https://android.googlesource.com/platform/frameworks/base/+archive/refs/tags/android-17.0.0_r1/tools/aapt2.tar.gz",
+    "hash": "sha256-xemrs8ula4jOvio8l4uxPm0nkA801jHamxsYZKPIHgE=",
     "stripRoot": false
   },
   "base/cmds/idmap2": {
-    "url": "https://android.googlesource.com/platform/frameworks/base/+archive/refs/tags/platform-tools-35.0.2/cmds/idmap2.tar.gz",
-    "hash": "sha256-cxPelsux1H2Tml1zYlDjXA8azv0p2xOvuihQC8k3Nh8=",
+    "url": "https://android.googlesource.com/platform/frameworks/base/+archive/refs/tags/android-17.0.0_r1/cmds/idmap2.tar.gz",
+    "hash": "sha256-oi5hCtCP0/GGdh1kDL6MbHZzGBwTKZIY8OahSHzl6HU=",
     "stripRoot": false
   }
 }

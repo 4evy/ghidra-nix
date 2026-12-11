@@ -17,13 +17,13 @@ let
 in
 buildAddon (finalAttrs: {
   pname = "rolldown-binding";
-  version = "1.4.0";
+  version = "1.5.0";
   src = fetchurl {
     name = "rolldown-${finalAttrs.version}.tar.gz";
     url = "https://codeload.github.com/rolldown/rolldown/tar.gz/refs/tags/v${finalAttrs.version}";
-    hash = "sha256-nMN8AfFRxFs8e9IHtSQpQSn0zztyzf70QRtui5m3jVI=";
+    hash = "sha256-J9ictrhPh8O30fbSZa3vGhaqLyUq0G9909cpngDIYZI=";
   };
-  cargoHash = "sha256-mgoKYwjs0knidcUfV4GEe0DZsZvivh8O6+arwzmZqh8=";
+  cargoHash = "sha256-wfafuBFbRtyrj3JcmQOcBkpleCKLoYamSOV+3DdnytI=";
   nativeBuildInputs = [ cmake ];
   dontUseCmakeConfigure = true;
   cargoPackage = "rolldown_binding";
@@ -36,10 +36,10 @@ buildAddon (finalAttrs: {
   '';
   passthru = {
     npmHashes = {
-      linux-x64-gnu = "sha512-ORhO42q6+vHmpu9jns2WB3WoBYGLJLJYqtFJLRow0J+WqdGls0W6WTfYIPS6U0/j4JRzkcdH/KEAi1Pa83mcjQ==";
-      linux-arm64-gnu = "sha512-OLLIjbthXdV25tvt0t/Jg1lOQb3BIIBRd3FwBpIR8w5pLJW5RkWwEEU6izcmh8kTBFOz79MKukqNrt5BNuYLCw==";
-      darwin-arm64 = "sha512-vROGxLbehwpEJznzoVmAt6unArrRCBVTXAaBnldxHCASDhenMULoPjqZzkWwnQ3/20C/pERj/adTTr9PQynl6w==";
-      darwin-x64 = "sha512-A12NhHpNYUBQn6zyQ3Di58VvGdcJID2Knd0+fjOiEA9AnOYl/A4D61skc/J/2DNU4XUB6v59ALhuJQwPUFxXXw==";
+      linux-x64-gnu = "sha512-5XRt2SsptsnJjGxudl25GNGj4+KQsnP3HuBiOnjspqwwwREz0kaYE5G1IbjrGp6KAWI7iV8AnwA73/Xaw5m5nw==";
+      linux-arm64-gnu = "sha512-pzi7JtsrlMqIX0n4QJkU5hkJbAGhr3LXkrZB6RmUvKdTZ7YS7Wwg7A/SC/fa7Frz/1iofd1RPl2U/u2SaoiPzw==";
+      darwin-arm64 = "sha512-/cjoSJ0hlNkhQXGFBLj1XYqBx8LuxSomWroAO4++ilW2hlq9kIwQuaipj2FZEqJEYNPFobDAYTdmKwPz3+lt0w==";
+      darwin-x64 = "sha512-dPlXQVriHhueYf8+E4q9SpvRZx3lpYyCcMjjMhpOQUPwLS9s98RlrzAAUrS/9w2IjZV2lKpKVg7618Nij+Quyw==";
     };
     sourceArchive = finalAttrs.src;
     updateScript = callPackage ./update.nix { } {

@@ -10,10 +10,10 @@ let
   ghidraVersion = "12.2";
   releases = {
     findcrypt = {
-      version = "3.1.11";
+      version = "3.2.0";
       archiveDirectory = "GhidraFindcrypt";
-      url = "https://github.com/antoniovazquezblanco/GhidraFindcrypt/releases/download/v${releases.findcrypt.version}/ghidra_12.2_PUBLIC_20261025_GhidraFindcrypt.zip";
-      hash = "sha256-f81LZtRjlh5G1jf2tIivaB/cjEnlhcBALBXOHg7H3LE=";
+      url = "https://github.com/antoniovazquezblanco/GhidraFindcrypt/releases/download/v${releases.findcrypt.version}/ghidra_12.2_PUBLIC_20261209_GhidraFindcrypt.zip";
+      hash = "sha256-lCaeP7k3XI891DBD9TNObsNQiSA0PvMXfFdI4hsyrz0=";
     };
     ghidra-delinker-extension = {
       version = "0.9.3";

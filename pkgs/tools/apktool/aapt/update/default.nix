@@ -12,6 +12,12 @@ lib.getExe (writeShellApplication {
     python315
   ];
   text = ''
+    if [ "$#" -lt 1 ]; then
+      echo "usage: update-aapt2 AOSP_TAG [NIX_UPDATE_ARGS...]" >&2
+      exit 2
+    fi
+    aosp_tag=$1
+    shift
     ${
       lib.escapeShellArgs (nix-update-script {
         attrPath = "apktool-source.aapt2Source";
@@ -21,6 +27,6 @@ lib.getExe (writeShellApplication {
         ];
       })
     } "$@"
-    ${python315.interpreter} ${./sources.py} ${builtins.head (nix-update-script { })}
+    ${python315.interpreter} ${./sources.py} "$aosp_tag"
   '';
 })
